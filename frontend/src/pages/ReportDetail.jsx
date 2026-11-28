@@ -2,14 +2,15 @@ import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import ReportView from "../components/ReportView.jsx";
 
-export default function ReportDetail({ id, navigate }) {
+export default function ReportDetail({ id, navigate, lang }) {
   const [report, setReport] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     setReport(null);
-    api.report(id).then(setReport).catch((err) => setError(err.message));
-  }, [id]);
+    setError("");
+    api.report(id, lang).then(setReport).catch((err) => setError(err.message));
+  }, [id, lang]);
 
   const remove = async (reportId) => {
     if (!window.confirm("Delete this report and its results? This cannot be undone.")) return;
@@ -40,7 +41,11 @@ export default function ReportDetail({ id, navigate }) {
       <button className="link-btn back" onClick={() => navigate("/reports")}>
         ← All reports
       </button>
-      <ReportView report={report} onDelete={remove} />
+      <ReportView
+        report={report}
+        onDelete={remove}
+        onAsk={() => navigate(`/ask/${report.id}`)}
+      />
     </div>
   );
 }

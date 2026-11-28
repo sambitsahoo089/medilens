@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { api, formatValue } from "../api.js";
 
-export default function Library() {
+export default function Library({ lang = "en" }) {
   const [data, setData] = useState(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("All");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api.tests().then(setData).catch((err) => setError(err.message));
-  }, []);
+    api.tests(lang).then(setData).catch((err) => setError(err.message));
+  }, [lang]);
 
   const categories = useMemo(() => ["All", ...(data?.categories || [])], [data]);
 
@@ -55,7 +55,10 @@ export default function Library() {
         {tests.map((test) => (
           <article key={test.key} className="card test-card">
             <div className="test-card-head">
-              <h3>{test.name}</h3>
+              <h3>{test.local_name || test.name}</h3>
+              {test.local_name && test.local_name !== test.name && (
+                <p className="muted tiny">{test.name}</p>
+              )}
               <span className="badge-soft">{test.category}</span>
             </div>
             <p className="test-range">

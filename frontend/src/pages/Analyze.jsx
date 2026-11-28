@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import ReportView from "../components/ReportView.jsx";
 
-export default function Analyze({ navigate }) {
+export default function Analyze({ navigate, lang = "en" }) {
   const [mode, setMode] = useState("file");
   const [file, setFile] = useState(null);
   const [text, setText] = useState("");
@@ -39,8 +39,8 @@ export default function Analyze({ navigate }) {
     try {
       const report =
         mode === "file"
-          ? await api.analyzeFile(file, patientName.trim())
-          : await api.analyzeText(text, patientName.trim());
+          ? await api.analyzeFile(file, patientName.trim(), lang)
+          : await api.analyzeText(text, patientName.trim(), lang);
       setResult(report);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
@@ -55,7 +55,7 @@ export default function Analyze({ navigate }) {
     setError("");
     setResult(null);
     try {
-      const report = await api.loadSample(id);
+      const report = await api.loadSample(id, lang);
       setResult(report);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
@@ -159,7 +159,7 @@ export default function Analyze({ navigate }) {
             </button>
 
             <p className="muted tiny center">
-              Files are processed on this server and stored in a local SQLite database.
+              Files are processed on this server and stored against your account.
             </p>
           </section>
 
@@ -219,7 +219,10 @@ export default function Analyze({ navigate }) {
               </button>
             </div>
           </div>
-          <ReportView report={result} />
+          <ReportView
+            report={result}
+            onAsk={() => navigate(`/ask/${result.id}`)}
+          />
         </div>
       )}
     </div>
