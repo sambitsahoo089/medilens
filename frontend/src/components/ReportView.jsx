@@ -1,11 +1,11 @@
 import React from "react";
 import { formatValue, statusLabel } from "../api.js";
 
-export function StatusPill({ status }) {
-  return <span className={`pill pill-${status}`}>{statusLabel(status)}</span>;
+export function StatusPill({ status, labels }) {
+  return <span className={`pill pill-${status}`}>{statusLabel(status, labels)}</span>;
 }
 
-export default function ReportView({ report, onDelete }) {
+export default function ReportView({ report, onDelete, onAsk }) {
   const [openRow, setOpenRow] = React.useState(null);
   const [showRaw, setShowRaw] = React.useState(false);
 
@@ -38,11 +38,18 @@ export default function ReportView({ report, onDelete }) {
             </div>
           </div>
         </div>
-        {onDelete && (
-          <button className="btn btn-ghost danger" onClick={() => onDelete(report.id)}>
-            Delete report
-          </button>
-        )}
+        <div className="report-hero-actions">
+          {onAsk && (
+            <button className="btn btn-soft" onClick={onAsk}>
+              Ask about this report
+            </button>
+          )}
+          {onDelete && (
+            <button className="btn btn-ghost danger" onClick={() => onDelete(report.id)}>
+              Delete report
+            </button>
+          )}
+        </div>
       </section>
 
       {report.insights?.length > 0 && (
@@ -88,7 +95,7 @@ export default function ReportView({ report, onDelete }) {
                         {formatValue(row.low)}–{formatValue(row.high)}
                       </td>
                       <td>
-                        <StatusPill status={row.status} />
+                        <StatusPill status={row.status} labels={report.status_labels} />
                       </td>
                     </tr>
                     {open && (
@@ -106,6 +113,50 @@ export default function ReportView({ report, onDelete }) {
           </table>
         </div>
       </section>
+
+      {(report.missing?.length > 0 || report.ambiguous?.length > 0) && (
+        <section className="grid-2 coverage-grid">
+          {report.missing?.length > 0 && (
+            <article className="card coverage-card">
+              <div className="card-head">
+                <h3>Not tested in this report</h3>
+                <span className="badge-soft">{report.missing.length}</span>
+              </div>
+              <p className="muted small">
+                These common screening markers were not reported here. That is not a finding — it
+                only means the laboratory did not measure them.
+              </p>
+              <div className="chips wrap">
+                {report.missing.map((item) => (
+                  <span key={item.test_key} className="chip ghost">{item.name}</span>
+                ))}
+              </div>
+            </article>
+          )}
+
+          {report.ambiguous?.length > 0 && (
+            <article className="card coverage-card">
+              <div className="card-head">
+                <h3>Values we could not read</h3>
+                <span className="badge-soft">{report.ambiguous.length}</span>
+              </div>
+              <p className="muted small">
+                These lines mention a known marker but no usable number, so they were left out of
+                the analysis instead of being guessed.
+              </p>
+              <ul className="ambiguous-list">
+                {report.ambiguous.map((item, index) => (
+                  <li key={index}>
+                    <strong>{item.name}</strong>
+                    <span className="muted small"> — {item.reason}</span>
+                    <code>{item.line}</code>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          )}
+        </section>
+      )}
 
       {report.raw_text && (
         <section className="card">
