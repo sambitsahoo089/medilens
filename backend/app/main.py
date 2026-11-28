@@ -38,6 +38,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
 db.init_db()
 
 
@@ -65,6 +66,28 @@ class QuestionPayload(BaseModel):
 
 
 def _read_pdf(data: bytes) -> str:
+    """Pull the text layer out of a PDF.
+
+    Many lab PDFs print the result column with a subset font that pypdf's plain
+    extract_text() silently drops, leaving only the unit and reference range.
+    pdfminer reads those runs, so pdfplumber is tried first and pypdf stays as a
+    fallback for files pdfplumber cannot open.
+    """
+    try:
+        import pdfplumber
+    except ImportError:  # pragma: no cover
+        pdfplumber = None
+
+    if pdfplumber is not None:
+        try:
+            with pdfplumber.open(io.BytesIO(data)) as pdf:
+                pages = [(page.extract_text() or "") for page in pdf.pages]
+            text = "\n".join(pages)
+            if text.strip():
+                return text
+        except Exception:
+            pass
+
     try:
         from pypdf import PdfReader
     except ImportError:  # pragma: no cover
