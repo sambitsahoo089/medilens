@@ -4,6 +4,14 @@ from .catalogue import CATEGORY_ORDER, CRITICAL_RANGES, get_test, reference_rang
 
 SEVERITY_ORDER = {"critical": 0, "high": 1, "low": 2, "normal": 3, "unknown": 4}
 
+# The markers a routine screening panel usually reports. Anything absent is
+# listed as "not tested in this report" rather than treated as normal.
+CORE_PANEL = [
+    "hemoglobin", "wbc", "platelets", "glucose_fasting", "hba1c",
+    "cholesterol_total", "ldl", "hdl", "triglycerides", "creatinine",
+    "alt", "tsh",
+]
+
 
 def classify(test, value, sex=None):
     low, high = reference_range(test, sex)
@@ -44,7 +52,7 @@ def _explanation(test, status):
     return f"Within the reference interval of {_fmt(test['_low'])}–{_fmt(test['_high'])} {test['unit']}."
 
 
-def analyse(text, results, patient):
+def analyse(text, results, patient, ambiguities=None):
     """Build the full analysis payload for a parsed report."""
     sex = patient.get("sex")
     enriched = []
@@ -105,8 +113,19 @@ def analyse(text, results, patient):
     summary = _build_summary(total, abnormal, critical, score)
     insights = _build_insights(enriched, abnormal, critical)
 
+    present = {row["test_key"] for row in enriched}
+    missing = []
+    for key in CORE_PANEL:
+        if key in present:
+            continue
+        test = get_test(key)
+        if test:
+            missing.append({"test_key": key, "name": test["name"], "category": test["category"]})
+
     return {
         "results": enriched,
+        "missing": missing,
+        "ambiguous": ambiguities or [],
         "health_score": score,
         "total_tests": total,
         "abnormal_count": len(abnormal),
