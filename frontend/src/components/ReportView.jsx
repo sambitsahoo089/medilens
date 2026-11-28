@@ -1,13 +1,15 @@
 import React from "react";
 import { formatValue, statusLabel } from "../api.js";
+import { t } from "../strings.js";
 
 export function StatusPill({ status, labels }) {
   return <span className={`pill pill-${status}`}>{statusLabel(status, labels)}</span>;
 }
 
-export default function ReportView({ report, onDelete, onAsk }) {
+export default function ReportView({ report, onDelete, onAsk, lang = "en" }) {
   const [openRow, setOpenRow] = React.useState(null);
   const [showRaw, setShowRaw] = React.useState(false);
+  const copy = report?.lang || lang;
 
   if (!report) return null;
 
@@ -17,36 +19,42 @@ export default function ReportView({ report, onDelete, onAsk }) {
         <div className="report-hero-main">
           <div className="report-meta">
             <span className="chip">{report.filename}</span>
-            {report.report_date && <span className="chip ghost">Report date {report.report_date}</span>}
-            {report.patient?.name && <span className="chip ghost">Patient {report.patient.name}</span>}
-            {report.patient?.age && <span className="chip ghost">{report.patient.age} yrs</span>}
+            {report.report_date && (
+              <span className="chip ghost">{t(copy, "report_date", { date: report.report_date })}</span>
+            )}
+            {report.patient?.name && (
+              <span className="chip ghost">{t(copy, "patient", { name: report.patient.name })}</span>
+            )}
+            {report.patient?.age && (
+              <span className="chip ghost">{t(copy, "age_yrs", { age: report.patient.age })}</span>
+            )}
             {report.patient?.sex && <span className="chip ghost">{report.patient.sex}</span>}
           </div>
           <h2>{report.summary}</h2>
           <div className="metric-row">
             <div className="metric">
               <strong>{report.total_tests}</strong>
-              <span>markers read</span>
+              <span>{t(copy, "markers_read")}</span>
             </div>
             <div className="metric">
               <strong className={report.abnormal_count ? "text-warn" : ""}>{report.abnormal_count}</strong>
-              <span>outside range</span>
+              <span>{t(copy, "outside_range")}</span>
             </div>
             <div className="metric">
               <strong className={report.critical_count ? "text-alert" : ""}>{report.critical_count}</strong>
-              <span>urgent</span>
+              <span>{t(copy, "urgent")}</span>
             </div>
           </div>
         </div>
         <div className="report-hero-actions">
           {onAsk && (
             <button className="btn btn-soft" onClick={onAsk}>
-              Ask about this report
+              {t(copy, "ask_button")}
             </button>
           )}
           {onDelete && (
             <button className="btn btn-ghost danger" onClick={() => onDelete(report.id)}>
-              Delete report
+              {t(copy, "delete_button")}
             </button>
           )}
         </div>
@@ -65,17 +73,17 @@ export default function ReportView({ report, onDelete, onAsk }) {
 
       <section className="card">
         <div className="card-head">
-          <h3>Marker breakdown</h3>
-          <p className="muted">Tap any row for the plain-language explanation.</p>
+          <h3>{t(copy, "breakdown_title")}</h3>
+          <p className="muted">{t(copy, "breakdown_hint")}</p>
         </div>
         <div className="table-wrap">
           <table className="marker-table">
             <thead>
               <tr>
-                <th>Marker</th>
-                <th>Result</th>
-                <th>Reference</th>
-                <th>Status</th>
+                <th>{t(copy, "col_marker")}</th>
+                <th>{t(copy, "col_result")}</th>
+                <th>{t(copy, "col_reference")}</th>
+                <th>{t(copy, "col_status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -119,13 +127,10 @@ export default function ReportView({ report, onDelete, onAsk }) {
           {report.missing?.length > 0 && (
             <article className="card coverage-card">
               <div className="card-head">
-                <h3>Not tested in this report</h3>
+                <h3>{t(copy, "missing_title")}</h3>
                 <span className="badge-soft">{report.missing.length}</span>
               </div>
-              <p className="muted small">
-                These common screening markers were not reported here. That is not a finding — it
-                only means the laboratory did not measure them.
-              </p>
+              <p className="muted small">{t(copy, "missing_body")}</p>
               <div className="chips wrap">
                 {report.missing.map((item) => (
                   <span key={item.test_key} className="chip ghost">{item.name}</span>
@@ -137,13 +142,10 @@ export default function ReportView({ report, onDelete, onAsk }) {
           {report.ambiguous?.length > 0 && (
             <article className="card coverage-card">
               <div className="card-head">
-                <h3>Values we could not read</h3>
+                <h3>{t(copy, "ambiguous_title")}</h3>
                 <span className="badge-soft">{report.ambiguous.length}</span>
               </div>
-              <p className="muted small">
-                These lines mention a known marker but no usable number, so they were left out of
-                the analysis instead of being guessed.
-              </p>
+              <p className="muted small">{t(copy, "ambiguous_body")}</p>
               <ul className="ambiguous-list">
                 {report.ambiguous.map((item, index) => (
                   <li key={index}>
@@ -161,9 +163,9 @@ export default function ReportView({ report, onDelete, onAsk }) {
       {report.raw_text && (
         <section className="card">
           <div className="card-head">
-            <h3>Source text</h3>
+            <h3>{t(copy, "source_title")}</h3>
             <button className="btn btn-ghost" onClick={() => setShowRaw(!showRaw)}>
-              {showRaw ? "Hide" : "Show"} extracted text
+              {t(copy, showRaw ? "hide_text" : "show_text")}
             </button>
           </div>
           {showRaw && <pre className="raw-text">{report.raw_text}</pre>}
