@@ -1,15 +1,39 @@
 # MediLens
 
-MediLens turns a laboratory report into plain language: it reads the test values,
-compares each one with its reference interval, flags what is out of range and
-explains what the flags generally mean. It also stores each report so markers can
-be tracked over time.
+Upload a lab report and get every marker explained in plain language: what each value means,
+how it compares with its reference interval, what looks urgent, how it changed since last time,
+and answers to your own questions about the report — in English, Hindi or Odia.
 
-Built for the college hackathon brief: **React frontend + FastAPI/uvicorn backend +
-Python text analysis + SQL database**.
+Built for a hackathon as a full product: accounts, PDF upload, analysis engine, history,
+comparison, trends, question answering and a regional-language layer.
 
-> MediLens is an educational tool. It does not diagnose anything and does not
-> replace a doctor.
+> MediLens explains reports. It does not diagnose disease, prescribe medicine, or declare anyone
+> healthy. Reference ranges vary by laboratory, age and sex. Always confirm with a qualified
+> doctor.
+
+## What it does
+
+| Area | Detail |
+| --- | --- |
+| Accounts | Email + password sign-in, PBKDF2 password hashes, bearer sessions, per-user reports. A demo account is seeded on first run. |
+| Upload | Text-based PDF, TXT or CSV up to 10 MB, or paste the report text. Drag and drop, plus three sample reports. |
+| Extraction | Regex + a curated alias catalogue (43 tests) reads name, value, unit and the reported range, converts units, and keeps ambiguous lines out instead of guessing. |
+| Analysis | Sex-aware reference intervals, high/low/urgent classification, deviation from range, health score, category rollup, insights and pattern detection. |
+| Coverage | Lists core screening markers that this report did not test, and lines it could not read. |
+| Explain | Plain-language explanation and "what usually helps" for every marker, with a full test library. |
+| Compare | Two reports side by side: per-marker change, better/worse direction, score delta. |
+| Trends | Per-marker history chart with the reference band drawn in. |
+| Ask your report | Questions answered from the report's own values, reference ranges and the test library. Every answer cites its sources. |
+| Languages | Hindi and Odia names, statuses, summaries and answers (the toggle in the top bar). |
+| Safety | No diagnosis language, disclaimers throughout, urgent values called out explicitly. |
+
+## Stack
+
+- **Frontend:** React 18 + Vite, plain CSS, hand-built SVG charts (no chart library).
+- **Backend:** Python 3.12, FastAPI, Uvicorn, Pydantic.
+- **Data:** PostgreSQL when `DATABASE_URL` is set, otherwise a local SQLite file — same queries.
+- **PDF text:** `pypdf`.
+- **QA:** retrieval over the parsed report and catalogue (no external AI key required).
 
 ## Run it
 
@@ -17,71 +41,74 @@ Python text analysis + SQL database**.
 bash run.sh
 ```
 
-Then open <http://localhost:3000>. The script creates a Python virtual
-environment, installs the backend requirements, builds the React app and starts
-uvicorn on port 3000 (set `PORT` to change it).
+That creates a virtualenv, installs the Python and Node dependencies, builds the frontend and
+serves everything on <http://localhost:3000> (override with `PORT=8080 bash run.sh`).
+The FastAPI server serves the built React app, so there is only one process to run.
 
-### Development mode
+Demo account: **demo@medilens.app / demo1234** (or press *Explore the demo workspace*), preloaded
+with three sample reports.
+
+### PostgreSQL
 
 ```bash
-# terminal 1 — API on :8000
-cd backend && ../.venv/bin/uvicorn app.main:app --reload --port 8000
-
-# terminal 2 — Vite dev server on :5173 (proxies /api to :8000)
-cd frontend && npm run dev
+export DATABASE_URL="postgresql://user:password@host:5432/medilens"
+bash run.sh
 ```
 
-## What it does
+Tables are created on startup, so an empty database is enough. Without `DATABASE_URL` the app
+uses `backend/medilens.db`.
 
-| Feature | Detail |
-| --- | --- |
-| Report upload | Text-based PDF (via `pypdf`), TXT and CSV, up to 10 MB, or paste the text directly |
-| Parsing | 43-test catalogue with aliases, units and reference intervals; handles `Name 11.4 g/dL 13.5 - 17.5`, `Name: 11.4`, thousands separators and unit conversion (mmol/L → mg/dL, g/L → g/dL, µmol/L → mg/dL) |
-| Interpretation | Every marker gets normal / high / low / urgent, a plain-language explanation and a practical tip |
-| Urgent flags | Only genuinely dangerous thresholds (potassium ≥ 6.0, platelets ≤ 50 000, troponin ≥ 0.4, …) are labelled urgent |
-| Health score | 0–100 summary: the share of out-of-range markers, with a heavier weight for urgent values |
-| Trends | Every marker's history across all saved reports, with the reference band drawn on the chart |
-| Storage | SQLite (`backend/medilens.db`), created automatically on first run |
-| Test library | Searchable reference for all supported markers, their ranges and what high/low means |
-
-## Layout
+## Project layout
 
 ```
 backend/
   app/
-    main.py        FastAPI app + static frontend serving
-    extractor.py   regex/alias based lab-value extraction
-    analyzer.py    status classification, scoring, insights, trends
-    catalogue.py   43 tests: aliases, units, ranges, copy
-    db.py          SQLite schema and queries
-  samples/         three demo reports (abnormal, follow-up, all-normal)
+    main.py       API routes, static hosting, demo seeding
+    auth.py       password hashing, sessions, current-user dependency
+    db.py         SQLite + PostgreSQL persistence layer
+    extractor.py  text -> test results, ambiguity detection
+    analyzer.py   classification, scoring, insights, coverage, trends
+    catalogue.py  43 tests: aliases, units, ranges, copy
+    qa.py         report-grounded question answering
+    i18n.py       Hindi and Odia names, statuses, summaries, answers
+  samples/        three demo lab reports
 frontend/
-  src/pages/       Dashboard, Analyze, Reports, ReportDetail, Trends, Library
-  src/components/  ScoreRing, ReportView
-run.sh             install + build + serve
+  src/pages/      Login, Dashboard, Analyze, Reports, ReportDetail, Compare, Trends, Ask, Library
+  src/components/ ReportView, ScoreRing
+run.sh
 ```
 
 ## API
 
+All report endpoints need `Authorization: Bearer <token>`.
+
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/health` | Service check |
-| `POST` | `/api/reports/analyze` | Upload a PDF/TXT/CSV (`file`), optional `patient_name` |
-| `POST` | `/api/reports/text` | Analyze pasted text (`{"text": "...", "patient_name": "..."}`) |
-| `GET` | `/api/reports` | List saved reports |
-| `GET` | `/api/reports/{id}` | One report with all results and insights |
-| `DELETE` | `/api/reports/{id}` | Delete a report and its results |
-| `GET` | `/api/stats` | Dashboard counters and recurring flags |
-| `GET` | `/api/trends` | Per-marker history across reports |
-| `GET` | `/api/tests` | Full test catalogue |
-| `GET` | `/api/samples`, `POST /api/samples/{id}/load` | Demo reports |
-
-Interactive API docs are at `/docs`.
+| GET | `/api/health` | Service status and active database |
+| POST | `/api/auth/register` | Create an account, returns a token |
+| POST | `/api/auth/login` | Sign in |
+| POST | `/api/auth/demo` | Sign in to the seeded demo workspace |
+| POST | `/api/auth/logout` | Revoke the current token |
+| GET | `/api/auth/me` | Current user |
+| POST | `/api/reports/analyze` | Upload a PDF/TXT/CSV and analyse it |
+| POST | `/api/reports/text` | Analyse pasted text |
+| GET | `/api/reports` | Your report history |
+| GET | `/api/reports/{id}?lang=hi` | One report, optionally localised |
+| DELETE | `/api/reports/{id}` | Delete a report |
+| POST | `/api/reports/{id}/ask` | Ask a question about one report |
+| GET | `/api/compare?left=1&right=2` | Marker-by-marker comparison |
+| GET | `/api/stats` | Dashboard numbers |
+| GET | `/api/trends` | Per-marker time series |
+| GET | `/api/tests?lang=or` | Test library |
+| GET | `/api/samples`, `/api/samples/{id}` | Sample reports |
+| POST | `/api/samples/{id}/load` | Analyse a sample into your account |
 
 ## Known limits
 
-- Image/photo reports are rejected: OCR is not enabled in this deployment.
-- Reference intervals are typical adult values; sex-specific intervals apply to
-  haemoglobin, haematocrit, RBC, creatinine and uric acid when the report states
-  the patient's sex.
-- There is no login: reports live in this deployment's local database.
+- Image-only reports are rejected: there is no OCR in this build, so upload the text PDF.
+- Reference intervals are typical adult values from the catalogue; your laboratory may print
+  different ones, and the report's own range is shown when it can be read.
+- Hindi/Odia cover short factual strings (names, statuses, summaries, answers). Longer clinical
+  explanations stay in English rather than being machine-translated.
+- The health score is a visual summary of how many markers sit outside their intervals, not a
+  medical assessment.
