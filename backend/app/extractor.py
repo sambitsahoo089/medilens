@@ -8,6 +8,7 @@ and can be reasoned about during a demo.
 import re
 
 from .catalogue import CONVERSIONS, build_alias_index, get_test
+from .units import COUNT_CONVERSIONS
 
 ALIAS_INDEX = build_alias_index()
 
@@ -16,9 +17,13 @@ VALUE_RE = re.compile(r"([<>]=?)?\s*(\d+(?:\.\d+)?)")
 RANGE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:-|–|—|to)\s*(\d+(?:\.\d+)?)")
 UNIT_RE = re.compile(r"[A-Za-zµ%][A-Za-z0-9µ%^/\.\*°]*")
 DATE_RE = re.compile(r"\b(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})\b")
-AGE_RE = re.compile(r"\b(?:age|aged)\s*[:\-]?\s*(\d{1,3})\b", re.IGNORECASE)
-SEX_RE = re.compile(r"\b(?:sex|gender)\s*[:\-]?\s*(male|female|m|f)\b", re.IGNORECASE)
-NAME_RE = re.compile(r"\b(?:patient\s*name|name|patient)\s*[:\-]\s*([A-Za-z][A-Za-z .']{2,60})", re.IGNORECASE)
+# "Age: 34", "Age / Sex 34 / Male" and "Age/Sex: 34/M" all appear in real reports.
+AGE_RE = re.compile(r"\b(?:age|aged)\b\s*(?:/\s*sex)?\s*[:\-]?\s*(\d{1,3})\b", re.IGNORECASE)
+SEX_RE = re.compile(r"\b(?:sex|gender)\b[^\n]{0,12}?\b(male|female|m|f)\b", re.IGNORECASE)
+NAME_RE = re.compile(
+    r"\b(?:patient\s*name|name|patient)\s*[:\-]?\s+([A-Za-z][A-Za-z .']{2,60})",
+    re.IGNORECASE,
+)
 
 # Words that should never be read as a unit.
 UNIT_STOPWORDS = {
@@ -100,13 +105,19 @@ def _extract_unit(segment):
     return None
 
 
+def _unit_key(unit):
+    """Normalise a unit for lookup: no spaces, lower case, u for µ."""
+    return re.sub(r"\s+", "", unit).lower().replace("µ", "u").replace("μ", "u")
+
+
 def _convert(key, value, unit, catalogue_unit):
+    """Convert a reported value into the catalogue unit when we know how."""
     if not unit:
         return value, catalogue_unit
-    if unit.lower() == catalogue_unit.lower():
+    if _unit_key(unit) == _unit_key(catalogue_unit):
         return value, catalogue_unit
-    table = CONVERSIONS.get(key, {})
-    factor = table.get(unit) or table.get(unit.lower())
+    table = {**COUNT_CONVERSIONS.get(key, {}), **CONVERSIONS.get(key, {})}
+    factor = table.get(unit) or table.get(unit.lower()) or table.get(_unit_key(unit))
     if factor:
         return value * factor, catalogue_unit
     return value, unit
@@ -180,6 +191,12 @@ def extract_results(text):
     return list(found.values())
 
 
+SAMPLE_HINTS = [
+    "hemoglobin", "wbc", "platelet", "glucose", "cholesterol", "creatinine",
+    "tsh", "bilirubin", "alt", "ast",
+]
+
+
 def extract_ambiguities(text):
     """Lines that name a known test but whose value cannot be trusted."""
     ambiguous = []
@@ -221,12 +238,6 @@ def extract_ambiguities(text):
                 }
             )
     return ambiguous[:25]
-
-
-SAMPLE_HINTS = [
-    "hemoglobin", "wbc", "platelet", "glucose", "cholesterol", "creatinine",
-    "tsh", "bilirubin", "alt", "ast",
-]
 
 
 def looks_like_lab_report(text):
