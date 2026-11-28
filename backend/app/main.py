@@ -1,20 +1,20 @@
-"""FastAPI application: report analysis API plus the built React frontend."""
+"""MediLens API: accounts, report analysis, Q&A, comparison and the React build."""
 
 import io
-import os
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import db
-from .analyzer import aggregate_trends
+from . import auth, db, i18n, qa
+from .analyzer import CORE_PANEL, aggregate_trends
 from .analyzer import analyse as analyse_results
-from .catalogue import CATALOGUE, CATEGORY_ORDER
+from .catalogue import CATALOGUE, CATEGORY_ORDER, get_test
 from .extractor import (
+    extract_ambiguities,
     extract_patient,
     extract_report_date,
     extract_results,
@@ -26,7 +26,10 @@ FRONTEND_DIST = BASE_DIR.parent / "frontend" / "dist"
 SAMPLES_DIR = BASE_DIR / "samples"
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
-app = FastAPI(title="MediLens API", version="1.0.0")
+DEMO_EMAIL = "demo@medilens.app"
+DEMO_PASSWORD = "demo1234"
+
+app = FastAPI(title="MediLens API", version="2.0.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -38,23 +41,40 @@ app.add_middleware(
 db.init_db()
 
 
+class SignupPayload(BaseModel):
+    name: str
+    email: str
+    password: str
+
+
+class LoginPayload(BaseModel):
+    email: str
+    password: str
+
+
 class TextReport(BaseModel):
     text: str
     filename: str | None = None
     patient_name: str | None = None
+    lang: str = "en"
+
+
+class QuestionPayload(BaseModel):
+    question: str
+    lang: str = "en"
 
 
 def _read_pdf(data: bytes) -> str:
     try:
         from pypdf import PdfReader
-    except ImportError:  # pragma: no cover - dependency is pinned in requirements
+    except ImportError:  # pragma: no cover
         raise HTTPException(500, "PDF support is not installed on the server.")
 
     try:
         reader = PdfReader(io.BytesIO(data))
         pages = [page.extract_text() or "" for page in reader.pages]
     except Exception:
-        raise HTTPException(400, "That PDF could not be opened. Try exporting it again as text PDF.")
+        raise HTTPException(400, "That PDF could not be opened. Try exporting it again as a text PDF.")
     return "\n".join(pages)
 
 
@@ -67,7 +87,22 @@ def _decode(data: bytes) -> str:
     return data.decode("utf-8", errors="ignore")
 
 
-def _process_text(text, filename, source, patient_override=None):
+def _with_extras(found):
+    """Add the derived coverage lists that are not stored in the database."""
+    present = {row["test_key"] for row in found["results"]}
+    missing = []
+    for key in CORE_PANEL:
+        if key in present:
+            continue
+        test = get_test(key)
+        if test:
+            missing.append({"test_key": key, "name": test["name"], "category": test["category"]})
+    found["missing"] = missing
+    found.setdefault("ambiguous", [])
+    return found
+
+
+def _process_text(text, filename, source, patient_override=None, user_id=None, lang="en"):
     text = (text or "").strip()
     if len(text) < 10:
         raise HTTPException(400, "The report appears to be empty.")
@@ -91,18 +126,68 @@ def _process_text(text, filename, source, patient_override=None):
     if patient_override:
         patient["name"] = patient_override
     report_date = extract_report_date(text)
-    analysis = analyse_results(text, results, patient)
-    saved = db.save_report(filename, text, analysis, patient, report_date, source)
-    return saved
+    analysis = analyse_results(text, results, patient, extract_ambiguities(text))
+    saved = db.save_report(filename, text, analysis, patient, report_date, source, user_id)
+    return i18n.localise_report({**saved, "missing": analysis["missing"], "ambiguous": analysis["ambiguous"]}, lang)
 
+
+# --------------------------------------------------------------------------- #
+# Accounts
+# --------------------------------------------------------------------------- #
+
+@app.post("/api/auth/register")
+def register(payload: SignupPayload):
+    user, token = auth.register(payload.name, payload.email, payload.password)
+    return {"user": auth.public_user(user), "token": token}
+
+
+@app.post("/api/auth/login")
+def login(payload: LoginPayload):
+    user, token = auth.login(payload.email, payload.password)
+    return {"user": user, "token": token}
+
+
+@app.post("/api/auth/demo")
+def demo_login():
+    user = db.get_user_by_email(DEMO_EMAIL)
+    if not user:
+        raise HTTPException(503, "The demo workspace is not available yet.")
+    return {"user": auth.public_user(user), "token": auth.start_session(user["id"])}
+
+
+@app.post("/api/auth/logout")
+def logout(authorization: str | None = Header(None), user=Depends(auth.current_user)):
+    if authorization and authorization.lower().startswith("bearer "):
+        db.delete_session(authorization.split(" ", 1)[1].strip())
+    return {"signed_out": True}
+
+
+@app.get("/api/auth/me")
+def me(user=Depends(auth.current_user)):
+    return {"user": user, "storage": "postgresql" if db.USE_POSTGRES else "sqlite"}
+
+
+# --------------------------------------------------------------------------- #
+# Reports
+# --------------------------------------------------------------------------- #
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "service": "MediLens", "version": app.version}
+    return {
+        "status": "ok",
+        "service": "MediLens",
+        "version": app.version,
+        "database": "postgresql" if db.USE_POSTGRES else "sqlite",
+    }
 
 
 @app.post("/api/reports/analyze")
-async def analyze_upload(file: UploadFile = File(...), patient_name: str | None = Form(None)):
+async def analyze_upload(
+    file: UploadFile = File(...),
+    patient_name: str | None = Form(None),
+    lang: str = Form("en"),
+    user=Depends(auth.current_user),
+):
     data = await file.read()
     if not data:
         raise HTTPException(400, "The uploaded file is empty.")
@@ -127,53 +212,136 @@ async def analyze_upload(file: UploadFile = File(...), patient_name: str | None 
     else:
         raise HTTPException(400, "Upload a PDF, TXT or CSV file.")
 
-    return _process_text(text, name, source, patient_name or None)
+    return _process_text(text, name, source, patient_name or None, user["id"], lang)
 
 
 @app.post("/api/reports/text")
-def analyze_text(payload: TextReport):
+def analyze_text(payload: TextReport, user=Depends(auth.current_user)):
     filename = payload.filename or "pasted-report.txt"
-    return _process_text(payload.text, filename, "paste", payload.patient_name)
+    return _process_text(payload.text, filename, "paste", payload.patient_name, user["id"], payload.lang)
 
 
 @app.get("/api/reports")
-def reports():
-    return db.list_reports()
+def reports(user=Depends(auth.current_user)):
+    return db.list_reports(user["id"])
 
 
 @app.get("/api/reports/{report_id}")
-def report(report_id: int):
-    found = db.get_report(report_id)
+def report(report_id: int, lang: str = "en", user=Depends(auth.current_user)):
+    found = db.get_report(report_id, user["id"])
     if not found:
         raise HTTPException(404, "Report not found.")
-    return found
+    return i18n.localise_report(_with_extras(found), lang)
 
 
 @app.delete("/api/reports/{report_id}")
-def remove_report(report_id: int):
-    if not db.delete_report(report_id):
+def remove_report(report_id: int, user=Depends(auth.current_user)):
+    if not db.delete_report(report_id, user["id"]):
         raise HTTPException(404, "Report not found.")
     return {"deleted": True, "id": report_id}
 
 
+@app.post("/api/reports/{report_id}/ask")
+def ask(report_id: int, payload: QuestionPayload, user=Depends(auth.current_user)):
+    found = db.get_report(report_id, user["id"])
+    if not found:
+        raise HTTPException(404, "Report not found.")
+    return qa.answer(_with_extras(found), payload.question, payload.lang)
+
+
+@app.get("/api/compare")
+def compare(left: int, right: int, user=Depends(auth.current_user)):
+    first = db.get_report(left, user["id"])
+    second = db.get_report(right, user["id"])
+    if not first or not second:
+        raise HTTPException(404, "Both reports must belong to you.")
+    first, second = _with_extras(first), _with_extras(second)
+
+    def index(report):
+        return {row["test_key"]: row for row in report["results"]}
+
+    a, b = index(first), index(second)
+    shared = []
+    for key in sorted(set(a) & set(b)):
+        row_a, row_b = a[key], b[key]
+        delta = round(row_b["value"] - row_a["value"], 3)
+        shared.append(
+            {
+                "test_key": key,
+                "name": row_a["name"],
+                "unit": row_a["unit"],
+                "low": row_a["low"],
+                "high": row_a["high"],
+                "left": {k: row_a[k] for k in ("value", "status")},
+                "right": {k: row_b[k] for k in ("value", "status")},
+                "delta": delta,
+                "direction": "up" if delta > 0 else ("down" if delta < 0 else "flat"),
+                "improved": _improved(row_a, row_b),
+            }
+        )
+    shared.sort(key=lambda row: (row["improved"] is not False, row["name"]))
+    return {
+        "left": _summary_of(first),
+        "right": _summary_of(second),
+        "shared": shared,
+        "only_left": [a[k]["name"] for k in sorted(set(a) - set(b))],
+        "only_right": [b[k]["name"] for k in sorted(set(b) - set(a))],
+        "score_delta": (second["health_score"] or 0) - (first["health_score"] or 0),
+    }
+
+
+def _improved(before, after):
+    """True when a marker moved towards its reference interval, None if it never left."""
+    if before["status"] == "normal" and after["status"] == "normal":
+        return None
+
+    def distance(row):
+        if row["status"] == "normal":
+            return 0
+        if row["status"] == "high":
+            return row["value"] - row["high"]
+        return row["low"] - row["value"]
+
+    return distance(after) < distance(before)
+
+
+def _summary_of(report):
+    return {
+        "id": report["id"],
+        "filename": report["filename"],
+        "created_at": report["created_at"],
+        "health_score": report["health_score"],
+        "abnormal_count": report["abnormal_count"],
+        "critical_count": report["critical_count"],
+        "total_tests": report["total_tests"],
+    }
+
+
 @app.get("/api/stats")
-def stats():
-    return db.stats()
+def stats(user=Depends(auth.current_user)):
+    return db.stats(user["id"])
 
 
 @app.get("/api/trends")
-def trends():
+def trends(user=Depends(auth.current_user)):
     full = []
-    for summary in db.list_reports(200):
-        detail = db.get_report(summary["id"])
+    for summary in db.list_reports(user["id"], 200):
+        detail = db.get_report(summary["id"], user["id"])
         if detail:
             full.append(detail)
     return aggregate_trends(full)
 
 
 @app.get("/api/tests")
-def tests():
-    return {"categories": CATEGORY_ORDER, "tests": CATALOGUE}
+def tests(lang: str = "en"):
+    payload = []
+    for test in CATALOGUE:
+        payload.append({**test, "local_name": i18n.local_name(test["key"], test["name"], lang)})
+    return {
+        "categories": CATEGORY_ORDER,
+        "tests": payload,
+        "languages": [{"code": code, "label": i18n.LANG_LABELS[code]} for code in i18n.LANGS],
+    }
 
 
 @app.get("/api/samples")
@@ -201,11 +369,11 @@ def sample(sample_id: str):
 
 
 @app.post("/api/samples/{sample_id}/load")
-def load_sample(sample_id: str):
+def load_sample(sample_id: str, lang: str = "en", user=Depends(auth.current_user)):
     path = SAMPLES_DIR / f"{sample_id}.txt"
     if not path.exists():
         raise HTTPException(404, "Sample not found.")
-    return _process_text(path.read_text(), f"{sample_id}.txt", "sample")
+    return _process_text(path.read_text(), f"{sample_id}.txt", "sample", None, user["id"], lang)
 
 
 @app.get("/api/education")
@@ -236,6 +404,23 @@ EDUCATION = [
     },
 ]
 
+
+def seed_demo():
+    """Create the demo account with three sample reports the first time it starts."""
+    if db.get_user_by_email(DEMO_EMAIL):
+        return
+    user_id = db.create_user("Demo Patient", DEMO_EMAIL, auth.hash_password(DEMO_PASSWORD))
+    for path in sorted(SAMPLES_DIR.glob("*.txt"))[:3]:
+        text = path.read_text()
+        results = extract_results(text)
+        if not results:
+            continue
+        patient = extract_patient(text)
+        analysis = analyse_results(text, results, patient, extract_ambiguities(text))
+        db.save_report(path.name, text, analysis, patient, extract_report_date(text), "sample", user_id)
+
+
+seed_demo()
 
 if FRONTEND_DIST.exists():
     app.mount("/assets", StaticFiles(directory=FRONTEND_DIST / "assets"), name="assets")
