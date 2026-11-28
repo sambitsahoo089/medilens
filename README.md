@@ -14,7 +14,7 @@ Python text analysis + SQL database**.
 ## Run it
 
 ```bash
-./run.sh
+bash run.sh
 ```
 
 Then open <http://localhost:3000>. The script creates a Python virtual
