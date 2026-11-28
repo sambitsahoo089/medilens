@@ -5,6 +5,9 @@ of the short, factual strings MediLens shows. Longer medical explanations stay
 in English on purpose: the project does not machine-translate clinical advice.
 """
 
+from .notes_hi import NOTES as NOTES_HI
+from .notes_or import NOTES as NOTES_OR
+
 LANGS = ["en", "hi", "or"]
 LANG_LABELS = {"en": "English", "hi": "हिन्दी", "or": "ଓଡ଼ିଆ"}
 
@@ -107,6 +110,50 @@ NAMES = {
     },
 }
 
+# Localised about / high / low / tips copy for every marker in the catalogue.
+NOTES = {"hi": NOTES_HI, "or": NOTES_OR}
+
+# Category headings shown beside every marker row.
+CATEGORY_NAMES = {
+    "hi": {
+        "Complete Blood Count": "पूर्ण रक्त गणना (CBC)",
+        "Metabolic": "मेटाबोलिक",
+        "Kidney Function": "गुर्दा कार्य",
+        "Electrolytes": "इलेक्ट्रोलाइट्स",
+        "Lipid Profile": "लिपिड प्रोफाइल",
+        "Liver Function": "यकृत कार्य",
+        "Thyroid": "थायरॉइड",
+        "Vitamins & Minerals": "विटामिन और खनिज",
+    },
+    "or": {
+        "Complete Blood Count": "ସମ୍ପୂର୍ଣ୍ଣ ରକ୍ତ ଗଣନା (CBC)",
+        "Metabolic": "ମେଟାବୋଲିକ",
+        "Kidney Function": "କିଡନୀ କାର୍ଯ୍ୟ",
+        "Electrolytes": "ଇଲେକ୍ଟ୍ରୋଲାଇଟ୍ସ",
+        "Lipid Profile": "ଲିପିଡ ପ୍ରୋଫାଇଲ",
+        "Liver Function": "ଯକୃତ କାର୍ଯ୍ୟ",
+        "Thyroid": "ଥାଇରଏଡ",
+        "Vitamins & Minerals": "ଭିଟାମିନ ଓ ଖଣିଜ",
+    },
+}
+
+SEX_LABELS = {
+    "hi": {"male": "पुरुष", "female": "महिला", "other": "अन्य"},
+    "or": {"male": "ପୁରୁଷ", "female": "ମହିଳା", "other": "ଅନ୍ୟ"},
+}
+
+# Reasons MediLens gives for leaving a line out of the analysis.
+AMBIGUOUS_REASONS = {
+    "hi": {
+        "Named in the report but no numeric value could be read.": "रिपोर्ट में नाम है, पर कोई संख्यात्मक मान नहीं पढ़ा जा सका।",
+        "The value looks implausible, so it was left out of the analysis.": "मान अविश्वसनीय लगता है, इसलिए इसे विश्लेषण से बाहर रखा गया।",
+    },
+    "or": {
+        "Named in the report but no numeric value could be read.": "ରିପୋର୍ଟରେ ନାମ ଅଛି, କିନ୍ତୁ କୌଣସି ସଂଖ୍ୟାତ୍ମକ ମୂଲ୍ୟ ପଢ଼ାଯାଇପାରିଲା ନାହିଁ।",
+        "The value looks implausible, so it was left out of the analysis.": "ମୂଲ୍ୟ ଅବିଶ୍ୱସନୀୟ ମନେହେଉଛି, ତେଣୁ ଏହାକୁ ବିଶ୍ଳେଷଣରୁ ବାଦ ଦିଆଯାଇଛି।",
+    },
+}
+
 DIRECTION = {
     "en": {"high": "above the reference range", "low": "below the reference range", "normal": "inside the reference range"},
     "hi": {"high": "संदर्भ सीमा से अधिक", "low": "संदर्भ सीमा से कम", "normal": "संदर्भ सीमा के भीतर"},
@@ -116,7 +163,7 @@ DIRECTION = {
 DISCLAIMER = {
     "en": "This is an explanation of your report, not a diagnosis. Reference ranges differ between laboratories — please confirm anything that worries you with a doctor.",
     "hi": "यह आपकी रिपोर्ट की व्याख्या है, कोई निदान नहीं। संदर्भ सीमाएँ हर लैब में अलग होती हैं — किसी भी चिंता के लिए डॉक्टर से सलाह लें।",
-    "or": "ଏହା ଆପଣଙ୍କ ରିପୋର୍ଟର ବ୍ଯାଖ୍ୟା, ନିଦାନ ନୁହେଁ। ସନ୍ଦର୍ଭ ସୀମା ପ୍ରତ୍ଯେକ ଲାବରେଟୋରୀରେ ଅଲଗା ହୋଇଥାଏ — ଚିନ୍ତା ଥିଲେ ଡାକ୍ତରଙ୍କ ସହ ପରାମର୍ଶ କରନ୍ତୁ।",
+    "or": "ଏହା ଆପଣଙ୍କ ରିପୋର୍ଟର ବ୍ୟାଖ୍ୟା, ନିଦାନ ନୁହେଁ। ସନ୍ଦର୍ଭ ସୀମା ପ୍ରତ୍ୟେକ ଲାବରେଟୋରୀରେ ଅଲଗା ହୋଇଥାଏ — ଚିନ୍ତା ଥିଲେ ଡାକ୍ତରଙ୍କ ସହ ପରାମର୍ଶ କରନ୍ତୁ।",
 }
 
 PHRASES = {
@@ -134,6 +181,21 @@ PHRASES = {
         "no_marker": "{name} is not in this report.",
         "tips_label": "What usually helps",
         "about_label": "What it measures",
+        "urgent_insight_title": "Values needing urgent attention",
+        "urgent_body": "{names} are far outside the reference interval. Please contact a doctor rather than waiting.",
+        "above_title": "{name} is above range",
+        "below_title": "{name} is below range",
+        "marker_insight_body": "{value} {unit} against a reference of {low}–{high} {unit}. {explanation} {tips}",
+        "critical_prefix": "This value is far outside the reference interval.",
+        "normal_line": "Within the reference interval of {low}–{high} {unit}.",
+        "lipid_title": "Lipid pattern",
+        "lipid_body": "Several lipid markers are raised together, which is a pattern doctors often treat as a single heart-health picture.",
+        "anemia_title": "Possible iron-deficiency pattern",
+        "anemia_body": "Low hemoglobin together with low iron markers often points to iron deficiency. Iron studies usually confirm it.",
+        "sugar_title": "Blood-sugar follow-up",
+        "sugar_body": "A raised sugar marker is best confirmed with a repeat fasting glucose and HbA1c before any conclusion.",
+        "nothing_title": "Nothing flagged",
+        "nothing_body": "No marker crossed its reference interval. Routine annual screening is still worthwhile.",
     },
     "hi": {
         "all_normal": "पाई गई सभी {total} जाँच संदर्भ सीमा के भीतर हैं।",
@@ -149,6 +211,21 @@ PHRASES = {
         "no_marker": "{name} इस रिपोर्ट में नहीं है।",
         "tips_label": "सामान्य रूप से क्या मदद करता है",
         "about_label": "यह क्या मापता है",
+        "urgent_insight_title": "तुरंत ध्यान देने वाली जाँचें",
+        "urgent_body": "{names} संदर्भ सीमा से बहुत दूर हैं। कृपया इंतज़ार करने के बजाय डॉक्टर से संपर्क करें।",
+        "above_title": "{name} सीमा से अधिक है",
+        "below_title": "{name} सीमा से कम है",
+        "marker_insight_body": "{value} {unit}, संदर्भ सीमा {low}–{high} {unit} के मुकाबले। {explanation} {tips}",
+        "critical_prefix": "यह मान संदर्भ सीमा से बहुत दूर है।",
+        "normal_line": "{low}–{high} {unit} की संदर्भ सीमा के भीतर।",
+        "lipid_title": "लिपिड पैटर्न",
+        "lipid_body": "कई लिपिड मान एक साथ बढ़े हैं, जिसे डॉक्टर आमतौर पर हृदय स्वास्थ्य की एक ही तस्वीर मानते हैं।",
+        "anemia_title": "आयरन की कमी का संभावित पैटर्न",
+        "anemia_body": "कम हीमोग्लोबिन के साथ कम आयरन वाले मान अक्सर आयरन की कमी दिखाते हैं। इसकी पुष्टि आयरन स्टडी से होती है।",
+        "sugar_title": "शुगर की आगे की जाँच",
+        "sugar_body": "बढ़े हुए शुगर मान की पुष्टि किसी निष्कर्ष से पहले दोबारा खाली पेट शुगर और HbA1c से करनी चाहिए।",
+        "nothing_title": "कुछ भी चिह्नित नहीं",
+        "nothing_body": "कोई भी मान संदर्भ सीमा से बाहर नहीं गया। सालाना नियमित जाँच फिर भी उपयोगी है।",
     },
     "or": {
         "all_normal": "ଚିହ୍ନଟ ହୋଇଥିବା ସମସ୍ତ {total} ମାର୍କର ସନ୍ଦର୍ଭ ସୀମା ଭିତରେ ଅଛି।",
@@ -164,6 +241,21 @@ PHRASES = {
         "no_marker": "{name} ଏହି ରିପୋର୍ଟରେ ନାହିଁ।",
         "tips_label": "ସାଧାରଣତଃ କଣ ସାହାଯ୍ୟ କରେ",
         "about_label": "ଏହା କଣ ମାପେ",
+        "urgent_insight_title": "ତୁରନ୍ତ ଧ୍ୟାନ ଆବଶ୍ୟକ କରୁଥିବା ମୂଲ୍ୟ",
+        "urgent_body": "{names} ସନ୍ଦର୍ଭ ସୀମାରୁ ବହୁତ ଦୂରରେ ଅଛି। ଅପେକ୍ଷା ନ କରି ଡାକ୍ତରଙ୍କ ସହ ସମ୍ପର୍କ କରନ୍ତୁ।",
+        "above_title": "{name} ସୀମାରୁ ଅଧିକ ଅଛି",
+        "below_title": "{name} ସୀମାରୁ କମ ଅଛି",
+        "marker_insight_body": "{value} {unit}, ସନ୍ଦର୍ଭ ସୀମା {low}–{high} {unit} ତୁଳନାରେ। {explanation} {tips}",
+        "critical_prefix": "ଏହି ମୂଲ୍ୟ ସନ୍ଦର୍ଭ ସୀମାରୁ ବହୁତ ଦୂରରେ ଅଛି।",
+        "normal_line": "{low}–{high} {unit} ସନ୍ଦର୍ଭ ସୀମା ଭିତରେ।",
+        "lipid_title": "ଲିପିଡ ଧାରା",
+        "lipid_body": "ଅନେକ ଲିପିଡ ମୂଲ୍ୟ ଏକାଠି ବଢ଼ିଛି, ଯାହାକୁ ଡାକ୍ତର ସାଧାରଣତଃ ଗୋଟିଏ ହୃଦୟ ସ୍ୱାସ୍ଥ୍ୟ ଚିତ୍ର ଭାବରେ ଦେଖନ୍ତି।",
+        "anemia_title": "ଲୌହ ଅଭାବର ସମ୍ଭାବ୍ୟ ଧାରା",
+        "anemia_body": "କମ ହିମୋଗ୍ଲୋବିନ ସହ କମ ଲୌହ ମୂଲ୍ୟ ପ୍ରାୟତଃ ଲୌହ ଅଭାବ ସୂଚାଏ। ଲୌହ ଅଧ୍ୟୟନ ଏହାକୁ ନିଶ୍ଚିତ କରେ।",
+        "sugar_title": "ଶର୍କରା ପାଇଁ ପରବର୍ତ୍ତୀ ପରୀକ୍ଷା",
+        "sugar_body": "ବଢ଼ିଥିବା ଶର୍କରା ମୂଲ୍ୟକୁ କୌଣସି ସିଦ୍ଧାନ୍ତ ପୂର୍ବରୁ ପୁନଃ ଉପବାସ ଶର୍କରା ଓ HbA1c ଦ୍ୱାରା ନିଶ୍ଚିତ କରିବା ଉଚିତ।",
+        "nothing_title": "କିଛି ଚିହ୍ନଟ ହୋଇନାହିଁ",
+        "nothing_body": "କୌଣସି ମୂଲ୍ୟ ସନ୍ଦର୍ଭ ସୀମା ବାହାରକୁ ଯାଇନାହିଁ। ବାର୍ଷିକ ନିୟମିତ ପରୀକ୍ଷା ତଥାପି ଉପଯୋଗୀ।",
     },
 }
 
@@ -189,6 +281,27 @@ def status_label(status, lang):
     return STATUS_LABELS[lang].get(status, status.title())
 
 
+def local_category(name, lang):
+    lang = normalise(lang)
+    if lang == "en":
+        return name
+    return CATEGORY_NAMES.get(lang, {}).get(name, name)
+
+
+def local_sex(sex, lang):
+    lang = normalise(lang)
+    if not sex or lang == "en":
+        return sex
+    return SEX_LABELS.get(lang, {}).get(str(sex).lower(), sex)
+
+
+def local_reason(reason, lang):
+    lang = normalise(lang)
+    if not reason or lang == "en":
+        return reason
+    return AMBIGUOUS_REASONS.get(lang, {}).get(reason, reason)
+
+
 def direction_label(status, lang):
     return DIRECTION[normalise(lang)].get(status, status)
 
@@ -211,8 +324,121 @@ def summary(total, abnormal, critical, score, lang):
     return " ".join(parts)
 
 
+def _fmt(num):
+    if num is None:
+        return "–"
+    value = float(num)
+    if value == int(value):
+        return str(int(value))
+    return f"{value:g}"
+
+
+def local_note(test_key, field, fallback, lang):
+    """Translated catalogue copy (about / high / low / tips) for one marker."""
+    lang = normalise(lang)
+    if lang == "en":
+        return fallback
+    entry = NOTES.get(lang, {}).get(test_key) or {}
+    return entry.get(field) or fallback
+
+
+def _local_explanation(row, lang):
+    """The plain-language sentence shown when a marker row is opened."""
+    fallback = row.get("explanation", "")
+    if row.get("status") == "normal":
+        return phrase(
+            lang,
+            "normal_line",
+            low=_fmt(row.get("low")),
+            high=_fmt(row.get("high")),
+            unit=row.get("unit", ""),
+        )
+    note = NOTES.get(lang, {}).get(row.get("test_key")) or {}
+    if row.get("status") == "critical":
+        side = "high" if (row.get("value") or 0) > (row.get("high") or 0) else "low"
+        translated = note.get(side)
+        if not translated:
+            return fallback
+        return phrase(lang, "critical_prefix") + " " + translated
+    field = "high" if row.get("status") == "high" else "low"
+    return note.get(field) or fallback
+
+
+def localised_insights(results, lang):
+    """Rebuild the insight cards from report rows in the chosen language."""
+    abnormal = [r for r in results if r.get("status") in {"high", "low", "critical"}]
+    critical = [r for r in results if r.get("status") == "critical"]
+    insights = []
+
+    if critical:
+        names = ", ".join(
+            f"{r['name']} ({_fmt(r['value'])} {r['unit']})" for r in critical
+        )
+        insights.append(
+            {
+                "level": "critical",
+                "title": phrase(lang, "urgent_insight_title"),
+                "body": phrase(lang, "urgent_body", names=names),
+            }
+        )
+
+    for row in [r for r in abnormal if r.get("status") != "critical"][:6]:
+        insights.append(
+            {
+                "level": "warning",
+                "title": phrase(
+                    lang,
+                    "above_title" if row["status"] == "high" else "below_title",
+                    name=row["name"],
+                ),
+                "body": phrase(
+                    lang,
+                    "marker_insight_body",
+                    value=_fmt(row["value"]),
+                    unit=row["unit"],
+                    low=_fmt(row["low"]),
+                    high=_fmt(row["high"]),
+                    explanation=row.get("explanation", ""),
+                    tips=row.get("tips", ""),
+                ).strip(),
+            }
+        )
+
+    lipid_flags = [
+        r for r in results if r.get("category") == "Lipid Profile" and r.get("status") == "high"
+    ]
+    if len(lipid_flags) >= 2:
+        insights.append(
+            {"level": "info", "title": phrase(lang, "lipid_title"), "body": phrase(lang, "lipid_body")}
+        )
+
+    anemia_flags = [
+        r for r in results
+        if r.get("test_key") in {"hemoglobin", "mcv", "ferritin", "iron"} and r.get("status") == "low"
+    ]
+    if len(anemia_flags) >= 2:
+        insights.append(
+            {"level": "info", "title": phrase(lang, "anemia_title"), "body": phrase(lang, "anemia_body")}
+        )
+
+    sugar_flags = [
+        r for r in results if r.get("test_key") in {"hba1c", "glucose_fasting"} and r.get("status") == "high"
+    ]
+    if sugar_flags:
+        insights.append(
+            {"level": "info", "title": phrase(lang, "sugar_title"), "body": phrase(lang, "sugar_body")}
+        )
+
+    if not abnormal:
+        insights.append(
+            {"level": "good", "title": phrase(lang, "nothing_title"), "body": phrase(lang, "nothing_body")}
+        )
+
+    return insights
+
+
 def localise_report(report, lang):
-    """Return a copy of a report payload with localised summary, names and statuses."""
+    """Return a copy of a report payload with everything read out in `lang`."""
     lang = normalise(lang)
     if lang == "en":
         return report
@@ -229,9 +455,35 @@ def localise_report(report, lang):
         {
             **row,
             "name": local_name(row["test_key"], row["name"], lang),
+            "category": local_category(row.get("category"), lang),
             "status_label": status_label(row["status"], lang),
+            "about": local_note(row["test_key"], "about", row.get("about"), lang),
+            "tips": local_note(row["test_key"], "tips", row.get("tips"), lang),
+            "explanation": _local_explanation(row, lang),
         }
         for row in report.get("results", [])
     ]
+    localised["insights"] = localised_insights(localised["results"], lang)
+    localised["missing"] = [
+        {
+            **item,
+            "name": local_name(item.get("test_key"), item.get("name", ""), lang),
+            "category": local_category(item.get("category"), lang),
+        }
+        for item in report.get("missing") or []
+    ]
+    localised["ambiguous"] = [
+        {
+            **item,
+            "name": local_name(item.get("test_key"), item.get("name", ""), lang),
+            "reason": local_reason(item.get("reason"), lang),
+        }
+        for item in report.get("ambiguous") or []
+    ]
+    if report.get("patient"):
+        localised["patient"] = {
+            **report["patient"],
+            "sex": local_sex(report["patient"].get("sex"), lang),
+        }
     localised["status_labels"] = STATUS_LABELS[lang]
     return localised
