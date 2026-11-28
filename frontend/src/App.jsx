@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { api, clearToken, getLang, getToken, setLang as persistLang } from "./api.js";
+import { t } from "./strings.js";
 import Login from "./pages/Login.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Analyze from "./pages/Analyze.jsx";
@@ -11,25 +12,14 @@ import Ask from "./pages/Ask.jsx";
 import Library from "./pages/Library.jsx";
 
 const NAV = [
-  { key: "dashboard", label: "Dashboard", path: "/", icon: "grid" },
-  { key: "analyze", label: "Analyze report", path: "/analyze", icon: "upload" },
-  { key: "reports", label: "My reports", path: "/reports", icon: "file" },
-  { key: "compare", label: "Compare reports", path: "/compare", icon: "compare" },
-  { key: "trends", label: "Trends", path: "/trends", icon: "chart" },
-  { key: "ask", label: "Ask your report", path: "/ask", icon: "chat" },
-  { key: "library", label: "Test library", path: "/library", icon: "book" },
+  { key: "dashboard", labelKey: "nav_dashboard", path: "/", icon: "grid" },
+  { key: "analyze", labelKey: "nav_analyze", path: "/analyze", icon: "upload" },
+  { key: "reports", labelKey: "nav_reports", path: "/reports", icon: "file" },
+  { key: "compare", labelKey: "nav_compare", path: "/compare", icon: "compare" },
+  { key: "trends", labelKey: "nav_trends", path: "/trends", icon: "chart" },
+  { key: "ask", labelKey: "nav_ask", path: "/ask", icon: "chat" },
+  { key: "library", labelKey: "nav_library", path: "/library", icon: "book" },
 ];
-
-const TITLES = {
-  dashboard: "Overview",
-  analyze: "Analyze a report",
-  reports: "My reports",
-  detail: "Report breakdown",
-  compare: "Compare two reports",
-  trends: "Marker trends",
-  ask: "Ask your report",
-  library: "Test library",
-};
 
 const LANGUAGES = [
   { code: "en", label: "English" },
@@ -147,7 +137,7 @@ export default function App() {
           </span>
           <span>
             <strong>MEDILENS</strong>
-            <small>Lab reports, decoded</small>
+            <small>{t(lang, "tagline")}</small>
           </span>
         </button>
 
@@ -159,7 +149,7 @@ export default function App() {
               onClick={() => navigate(item.path)}
             >
               <Icon name={item.icon} />
-              <span>{item.label}</span>
+              <span>{t(lang, item.labelKey)}</span>
             </button>
           ))}
         </nav>
@@ -171,24 +161,22 @@ export default function App() {
               <strong>{user.name}</strong>
               <small>{user.email}</small>
             </span>
-            <button className="icon-btn" title="Sign out" onClick={signOut}>
+            <button className="icon-btn" title={t(lang, "sign_out")} onClick={signOut}>
               <Icon name="logout" />
             </button>
           </div>
-          <p className="disclaimer-mini">
-            MediLens explains reports. It is not a diagnosis and does not replace a doctor.
-          </p>
+          <p className="disclaimer-mini">{t(lang, "disclaimer")}</p>
         </div>
       </aside>
 
       <main className="main">
         <header className="topbar">
           <div>
-            <p className="eyebrow">Personal health workspace</p>
-            <h1>{TITLES[route.page] || "Overview"}</h1>
+            <p className="eyebrow">{t(lang, "eyebrow")}</p>
+            <h1>{t(lang, `title_${route.page}`)}</h1>
           </div>
           <div className="topbar-actions">
-            <label className="lang-select" title="Explanation language">
+            <label className="lang-select" title={t(lang, "lang_label")}>
               <Icon name="globe" />
               <select value={lang} onChange={(event) => changeLang(event.target.value)}>
                 {LANGUAGES.map((item) => (
@@ -198,7 +186,7 @@ export default function App() {
             </label>
             <button className="btn btn-primary" onClick={() => navigate("/analyze")}>
               <Icon name="upload" />
-              New analysis
+              {t(lang, "new_analysis")}
             </button>
           </div>
         </header>

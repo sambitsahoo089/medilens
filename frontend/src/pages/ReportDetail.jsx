@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import ReportView from "../components/ReportView.jsx";
+import { t } from "../strings.js";
 
 export default function ReportDetail({ id, navigate, lang }) {
   const [report, setReport] = useState(null);
@@ -13,7 +14,7 @@ export default function ReportDetail({ id, navigate, lang }) {
   }, [id, lang]);
 
   const remove = async (reportId) => {
-    if (!window.confirm("Delete this report and its results? This cannot be undone.")) return;
+    if (!window.confirm(t(lang, "delete_confirm"))) return;
     try {
       await api.removeReport(reportId);
       navigate("/reports");
@@ -25,10 +26,10 @@ export default function ReportDetail({ id, navigate, lang }) {
   if (error) {
     return (
       <div className="card empty-state">
-        <h3>Report unavailable</h3>
+        <h3>{t(lang, "unavailable_title")}</h3>
         <p>{error}</p>
         <button className="btn btn-ghost" onClick={() => navigate("/reports")}>
-          Back to reports
+          {t(lang, "back_to_reports")}
         </button>
       </div>
     );
@@ -39,10 +40,11 @@ export default function ReportDetail({ id, navigate, lang }) {
   return (
     <div className="detail-page">
       <button className="link-btn back" onClick={() => navigate("/reports")}>
-        ← All reports
+        {t(lang, "back_all_reports")}
       </button>
       <ReportView
         report={report}
+        lang={lang}
         onDelete={remove}
         onAsk={() => navigate(`/ask/${report.id}`)}
       />
