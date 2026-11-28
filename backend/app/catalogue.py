@@ -158,7 +158,11 @@ CATALOGUE = [
     {
         "key": "glucose_fasting",
         "name": "Fasting Glucose",
-        "aliases": ["fasting blood sugar", "fasting glucose", "fasting plasma glucose", "fbs", "glucose fasting", "glucose, fasting"],
+        "aliases": [
+            "fasting blood sugar", "blood sugar fasting", "fasting blood glucose",
+            "fasting plasma glucose", "fasting glucose", "glucose fasting",
+            "glucose, fasting", "glucose - fasting", "fasting sugar", "fbs", "fbg",
+        ],
         "unit": "mg/dL",
         "low": 70.0,
         "high": 99.0,
@@ -184,7 +188,10 @@ CATALOGUE = [
     {
         "key": "hba1c",
         "name": "HbA1c",
-        "aliases": ["hba1c", "glycated hemoglobin", "glycosylated hemoglobin", "a1c"],
+        "aliases": [
+            "glycosylated haemoglobin", "glycosylated hemoglobin", "glycated haemoglobin",
+            "glycated hemoglobin", "hemoglobin a1c", "glycated hb", "hb a1c", "hba1c", "a1c",
+        ],
         "unit": "%",
         "low": 4.0,
         "high": 5.6,
@@ -197,7 +204,10 @@ CATALOGUE = [
     {
         "key": "creatinine",
         "name": "Creatinine",
-        "aliases": ["creatinine", "serum creatinine", "s. creatinine"],
+        "aliases": [
+            "creatinine, serum", "creatinine - serum", "serum creatinine", "creatinine",
+            "s. creatinine", "s.creatinine", "creat",
+        ],
         "unit": "mg/dL",
         "low": 0.6,
         "high": 1.3,
@@ -291,7 +301,11 @@ CATALOGUE = [
     {
         "key": "cholesterol_total",
         "name": "Total Cholesterol",
-        "aliases": ["total cholesterol", "cholesterol total", "cholesterol, total", "serum cholesterol"],
+        "aliases": [
+            "total cholesterol", "cholesterol total", "cholesterol, total",
+            "cholesterol - total", "cholesterol-total", "serum cholesterol",
+            "s. cholesterol", "s.cholesterol",
+        ],
         "unit": "mg/dL",
         "low": 0.0,
         "high": 200.0,
@@ -358,7 +372,10 @@ CATALOGUE = [
     {
         "key": "alt",
         "name": "ALT (SGPT)",
-        "aliases": ["alt (sgpt)", "sgpt", "alt", "alanine aminotransferase", "alanine transaminase"],
+        "aliases": [
+            "alanine aminotransferase", "alanine transaminase", "sgpt (alt)",
+            "s.g.p.t.", "s.g.p.t", "alt (sgpt)", "sgpt", "alt",
+        ],
         "unit": "U/L",
         "low": 7.0,
         "high": 56.0,

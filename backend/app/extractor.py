@@ -40,6 +40,11 @@ NUMPY_LINE_SKIP = re.compile(
     re.IGNORECASE,
 )
 
+# Derived or computed lines that borrow a marker's name but are a different
+# number ("Non-HDL Cholesterol", "LDL/HDL Ratio", "LDL Cholesterol, calculated").
+# VLDL stays: it is a real catalogue marker with its own range.
+DERIVED_LINE_SKIP = re.compile(r"(non[\s-]?hdl|\bratio\b|\bcalculated\b)", re.IGNORECASE)
+
 
 def extract_patient(text):
     """Pick out the patient header details when the report includes them."""
@@ -131,7 +136,7 @@ def extract_results(text):
     for line in lines:
         if not line or len(line) < 4:
             continue
-        if NUMPY_LINE_SKIP.search(line):
+        if NUMPY_LINE_SKIP.search(line) or DERIVED_LINE_SKIP.search(line):
             continue
         line_normalised = re.sub(r"\s+", " ", line)
         # 11,200 -> 11200 so thousands separators do not split the number.
