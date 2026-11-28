@@ -97,6 +97,108 @@ def _find_test(line_lower):
     return best
 
 
+# Rows printed with one table cell per line put the value, unit and reference
+# range on lines of their own, right under the test name.
+NUM_LINE_RE = re.compile(
+    r"^(?P<cmp>[<>]=?)?\s*(?P<num>\d+(?:\.\d+)?)\s*(?P<unit>[A-Za-zµ%][A-Za-z0-9µ%^/\.\*°]*)?$"
+)
+RANGE_LINE_RE = re.compile(
+    r"^(?P<low>\d+(?:\.\d+)?)\s*(?:-|–|—|to)\s*(?P<high>\d+(?:\.\d+)?)\s*(?P<unit>[A-Za-zµ%][A-Za-z0-9µ%^/\.\*°]*)?$"
+)
+NAME_ONLY_MAX = 60
+NUMBERED_LINE_RE = re.compile(r"^\d{1,2}\s*[.)]\s")
+
+
+def _clean_line(line):
+    """Collapse spacing and drop thousands separators so "4,900" reads as 4900."""
+    line = re.sub(r"\s+", " ", line).strip()
+    return re.sub(r"(?<=\d),(?=\d{3}\b)", "", line)
+
+
+def _is_unit_token(token):
+    return bool(token) and not token.isdigit() and token.lower() not in UNIT_STOPWORDS
+
+
+def _vertical_rows(lines):
+    """Read table rows whose cells were extracted one per line.
+
+    A PDF text layer often yields "Hemoglobin" / "15.3" / "g/dL" / "13.0 - 17.0"
+    on four consecutive lines. Only lines that are nothing but a test name are
+    considered, and reading stops at the next test name, so a name is never
+    paired with another row's value.
+    """
+    rows = {}
+    for idx, line in enumerate(lines):
+        if not line or len(line) > NAME_ONLY_MAX:
+            continue
+        if NUMPY_LINE_SKIP.search(line) or DERIVED_LINE_SKIP.search(line):
+            continue
+        if NUMBERED_LINE_RE.match(line):
+            continue
+        hit = _find_test(line.lower())
+        if not hit:
+            continue
+        _, end, key = hit
+        # The name has to be the whole line (not "Hemoglobin 15.3 g/dL").
+        # A short qualifier such as "Value (HCT)" or ", Serum" is still a name.
+        qualifier = line[end:].strip(" :|.-")
+        if qualifier and (any(ch.isdigit() for ch in qualifier) or len(qualifier) > 20):
+            continue
+        if key in rows:
+            continue
+        test = get_test(key)
+        if not test:
+            continue
+
+        value = comparator = unit = None
+        reported_range = None
+        for nxt in lines[idx + 1: idx + 5]:
+            if not nxt:
+                continue
+            if len(nxt) > NAME_ONLY_MAX or _find_test(nxt.lower()):
+                break
+            range_match = RANGE_LINE_RE.match(nxt)
+            if range_match:
+                if reported_range is None:
+                    reported_range = [
+                        float(range_match.group("low")),
+                        float(range_match.group("high")),
+                    ]
+                continue
+            num_match = NUM_LINE_RE.match(nxt)
+            if num_match:
+                if value is not None:
+                    continue
+                comparator = num_match.group("cmp") or ""
+                value = float(num_match.group("num"))
+                candidate = num_match.group("unit")
+                if _is_unit_token(candidate):
+                    unit = candidate
+                continue
+            if value is not None and unit is None and _is_unit_token(nxt):
+                unit = nxt
+
+        if value is None or value > MAX_PLAUSIBLE:
+            continue
+
+        value, unit, factor = _convert(key, value, unit, test["unit"])
+        if reported_range and factor != 1:
+            reported_range = [round(low * factor, 4) for low in reported_range]
+        value = round(value, 4 if value < 10 else 2)
+        if value == int(value):
+            value = float(int(value))
+        rows[key] = {
+            "test_key": key,
+            "name": test["name"],
+            "value": value,
+            "unit": unit,
+            "reported_range": reported_range,
+            "comparator": comparator,
+            "category": test["category"],
+        }
+    return rows
+
+
 def _extract_unit(segment):
     for token in UNIT_RE.findall(segment):
         cleaned = token.strip(" .,:")
@@ -116,31 +218,37 @@ def _unit_key(unit):
 
 
 def _convert(key, value, unit, catalogue_unit):
-    """Convert a reported value into the catalogue unit when we know how."""
+    """Convert a reported value into the catalogue unit when we know how.
+
+    Returns (value, unit, factor) so a printed reference range can be moved to
+    the same unit (3.35 lakh/cumm and 1.5 - 4.5 must not be shown side by side
+    with 335000 cells/µL).
+    """
     if not unit:
-        return value, catalogue_unit
+        return value, catalogue_unit, 1
     if _unit_key(unit) == _unit_key(catalogue_unit):
-        return value, catalogue_unit
+        return value, catalogue_unit, 1
     table = {**COUNT_CONVERSIONS.get(key, {}), **CONVERSIONS.get(key, {})}
     factor = table.get(unit) or table.get(unit.lower()) or table.get(_unit_key(unit))
     if factor:
-        return value * factor, catalogue_unit
-    return value, unit
+        return value * factor, catalogue_unit, factor
+    return value, unit, 1
 
 
 def extract_results(text):
     """Return a list of test result dicts found in the report text."""
     found = {}
-    lines = [ln.strip() for ln in text.splitlines()]
+    lines = [_clean_line(ln) for ln in text.splitlines()]
 
     for line in lines:
         if not line or len(line) < 4:
             continue
         if NUMPY_LINE_SKIP.search(line) or DERIVED_LINE_SKIP.search(line):
             continue
-        line_normalised = re.sub(r"\s+", " ", line)
-        # 11,200 -> 11200 so thousands separators do not split the number.
-        line_normalised = re.sub(r"(?<=\d),(?=\d{3}\b)", "", line_normalised)
+        # Numbered explanatory lists ("1. Hb / HCT: dehydration") are not results.
+        if NUMBERED_LINE_RE.match(line):
+            continue
+        line_normalised = line
         line_lower = line_normalised.lower()
         hit = _find_test(line_lower)
         if not hit:
@@ -166,6 +274,10 @@ def extract_results(text):
             continue
 
         after_value = rest[value_match.end():]
+        # "40 - 80" / "13.0 - 17.0" is a reference range, never a result: do not
+        # take its lower bound as the patient's value.
+        if re.match(r"^\s*(?:-|–|—|to)\s*\d", after_value, re.IGNORECASE):
+            continue
         range_match = RANGE_RE.search(after_value)
         reported_range = None
         if range_match:
@@ -175,7 +287,9 @@ def extract_results(text):
             unit_segment = after_value
 
         raw_unit = _extract_unit(unit_segment)
-        value, unit = _convert(key, value, raw_unit, test["unit"])
+        value, unit, factor = _convert(key, value, raw_unit, test["unit"])
+        if reported_range and factor != 1:
+            reported_range = [round(low * factor, 4) for low in reported_range]
         value = round(value, 4 if value < 10 else 2)
         if value == int(value):
             value = float(int(value))
@@ -193,6 +307,10 @@ def extract_results(text):
             "category": test["category"],
         }
 
+    # Rows that arrived one cell per line still deserve a reading.
+    for key, row in _vertical_rows(lines).items():
+        found.setdefault(key, row)
+
     return list(found.values())
 
 
@@ -205,19 +323,43 @@ SAMPLE_HINTS = [
 def extract_ambiguities(text):
     """Lines that name a known test but whose value cannot be trusted."""
     ambiguous = []
-    for raw_line in text.splitlines():
-        line = raw_line.strip()
+    lines = [_clean_line(ln) for ln in text.splitlines()]
+    # Names that the cell-per-line reader could pair with a value are not ambiguous.
+    vertical = _vertical_rows(lines)
+    for line in lines:
         if len(line) < 4 or NUMPY_LINE_SKIP.search(line):
             continue
-        normalised = re.sub(r"(?<=\d),(?=\d{3}\b)", "", re.sub(r"\s+", " ", line))
+        if NUMBERED_LINE_RE.match(line):
+            continue
+        words = line.split()
+        # Sentences ("... red cells, white cells and platelets, and is used to
+        # screen for anaemia") and multi-word section headings ("DIFFERENTIAL
+        # LEUCOCYTE COUNT") name a marker without ever being a result row.
+        if len(words) > 12:
+            continue
+        if len(words) > 1 and line.isupper() and not any(ch.isdigit() for ch in line):
+            continue
+        normalised = line
         hit = _find_test(normalised.lower())
         if not hit:
             continue
         _, end, key = hit
         test = get_test(key)
-        if not test:
+        if not test or key in vertical:
             continue
         rest = re.sub(r"^[\s:=\-–—|]+", "", normalised[end:])
+        if re.fullmatch(
+            r"[^\d]*\d+(?:\.\d+)?\s*(?:-|–|—|to)\s*\d+(?:\.\d+)?", rest, re.IGNORECASE
+        ):
+            ambiguous.append(
+                {
+                    "test_key": key,
+                    "name": test["name"],
+                    "line": line[:140],
+                    "reason": "Only the unit and reference range were readable here; the result value is not in this PDF's text layer.",
+                }
+            )
+            continue
         match = VALUE_RE.search(rest)
         if not match:
             ambiguous.append(
