@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { api, formatDate } from "../api.js";
 import ScoreRing from "../components/ScoreRing.jsx";
+import welcomeArt from "../assets/welcome-3d.webp";
 
 export default function Dashboard({ navigate }) {
   const [stats, setStats] = useState(null);
@@ -53,11 +54,10 @@ export default function Dashboard({ navigate }) {
               </button>
             </div>
           </div>
-          <div className="welcome-art" aria-hidden="true">
-            <div className="art-card a1"><span>Hemoglobin</span><strong>11.4</strong><em>low</em></div>
-            <div className="art-card a2"><span>LDL</span><strong>168</strong><em>high</em></div>
-            <div className="art-card a3"><span>HbA1c</span><strong>6.2</strong><em>high</em></div>
-          </div>
+          <figure className="welcome-art">
+            <img src={welcomeArt} alt="Illustration of a blood sample vial, a lab report and a stethoscope" />
+            <figcaption>Reads ranges, flags and trends for you</figcaption>
+          </figure>
         </section>
       ) : (
         <>

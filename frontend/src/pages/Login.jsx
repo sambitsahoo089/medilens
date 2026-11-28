@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { api, setToken } from "../api.js";
+import heroArt from "../assets/hero-3d.webp";
 
 export default function Login({ onSignedIn }) {
   const [mode, setMode] = useState("signin");
@@ -77,11 +78,14 @@ export default function Login({ onSignedIn }) {
           <li><span>3</span> Compare reports and track trends over time</li>
         </ul>
 
-        <div className="auth-art" aria-hidden="true">
-          <div className="art-card a1"><span>Hemoglobin</span><strong>11.4</strong><em>low</em></div>
-          <div className="art-card a2"><span>LDL</span><strong>168</strong><em>high</em></div>
-          <div className="art-card a3"><span>HbA1c</span><strong>6.2</strong><em>high</em></div>
-        </div>
+        <figure className="auth-visual" aria-hidden="true">
+          <img src={heroArt} alt="" />
+          <div className="auth-art">
+            <div className="art-card a1"><span>Hemoglobin</span><strong>11.4</strong><em>low</em></div>
+            <div className="art-card a2"><span>LDL</span><strong>168</strong><em>high</em></div>
+            <div className="art-card a3"><span>HbA1c</span><strong>6.2</strong><em>high</em></div>
+          </div>
+        </figure>
 
         <p className="auth-disclaimer">
           MediLens explains reports. It is not a diagnosis and never replaces a doctor.
@@ -89,6 +93,11 @@ export default function Login({ onSignedIn }) {
       </section>
 
       <section className="auth-card">
+        <div className="auth-card-head">
+          <h2>{mode === "signin" ? "Welcome back" : "Create your workspace"}</h2>
+          <p className="muted small">Your reports and history stay private to your account.</p>
+        </div>
+
         <div className="tabs">
           <button
             type="button"
