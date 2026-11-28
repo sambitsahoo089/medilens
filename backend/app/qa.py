@@ -103,8 +103,8 @@ def _marker_answer(report, key, lang):
         }
 
     parts = [_value_sentence(row, lang)]
-    about = test.get("about") or row.get("about")
-    tips = test.get("tips") or row.get("tips")
+    about = i18n.local_note(key, "about", test.get("about") or row.get("about"), lang)
+    tips = i18n.local_note(key, "tips", test.get("tips") or row.get("tips"), lang)
     if about:
         label = i18n.phrase(lang, "about_label")
         parts.append(f"{label}: {about}" if lang != "en" else about)
