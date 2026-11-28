@@ -180,6 +180,49 @@ def extract_results(text):
     return list(found.values())
 
 
+def extract_ambiguities(text):
+    """Lines that name a known test but whose value cannot be trusted."""
+    ambiguous = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if len(line) < 4 or NUMPY_LINE_SKIP.search(line):
+            continue
+        normalised = re.sub(r"(?<=\d),(?=\d{3}\b)", "", re.sub(r"\s+", " ", line))
+        hit = _find_test(normalised.lower())
+        if not hit:
+            continue
+        _, end, key = hit
+        test = get_test(key)
+        if not test:
+            continue
+        rest = re.sub(r"^[\s:=\-–—|]+", "", normalised[end:])
+        match = VALUE_RE.search(rest)
+        if not match:
+            ambiguous.append(
+                {
+                    "test_key": key,
+                    "name": test["name"],
+                    "line": line[:140],
+                    "reason": "Named in the report but no numeric value could be read.",
+                }
+            )
+            continue
+        try:
+            value = float(match.group(2))
+        except ValueError:
+            value = None
+        if value is None or value > MAX_PLAUSIBLE:
+            ambiguous.append(
+                {
+                    "test_key": key,
+                    "name": test["name"],
+                    "line": line[:140],
+                    "reason": "The value looks implausible, so it was left out of the analysis.",
+                }
+            )
+    return ambiguous[:25]
+
+
 SAMPLE_HINTS = [
     "hemoglobin", "wbc", "platelet", "glucose", "cholesterol", "creatinine",
     "tsh", "bilirubin", "alt", "ast",
