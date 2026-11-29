@@ -172,8 +172,7 @@ export default function Login({ onSignedIn }) {
           Explore the demo workspace
         </button>
         <p className="muted tiny center">
-          The demo account is preloaded with three sample reports, so you can try everything
-          without uploading anything.
+          The demo account starts empty — sign in and upload any lab report to try everything.
         </p>
       </section>
     </div>
