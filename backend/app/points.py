@@ -1,9 +1,10 @@
 """Bullet-point report summary.
 
-The report page shows the marker table first and then this short bullet list:
-the headline counts, the flagged markers with their ranges, what was not tested,
-and the safety line. Text is built in the requested language, so switching the
-language in the top bar changes the bullets together with the table.
+The report page shows the marker table first and then this bullet list: the
+headline counts, each flagged marker with its range, what commonly causes it,
+what generally helps, what was not tested, and the safety lines. Text is built
+in the requested language, so switching the language in the top bar changes the
+bullets together with the table.
 """
 
 from .i18n import normalise
@@ -19,9 +20,12 @@ PHRASES = {
         "low": "{name} is {value} {unit}, below the reference range of {low}–{high} {unit}.",
         "critical": "{name} is {value} {unit}, far outside its {low}–{high} {unit} range — the most urgent value here.",
         "more_flagged": "{count} more markers are outside their ranges; the full list is in the breakdown above.",
+        "cause": "Most often linked to: {cause}",
+        "helps": "What usually helps: {helps}",
         "missing": "{count} common screening markers were not measured here, including {names}.",
         "unread": "{count} lines mentioned a marker but had no usable number, so they were left out.",
         "advice": "This is an explanation of the report, not a diagnosis. Confirm any flagged value with a doctor.",
+        "no_self_medication": "Do not start, stop or change any medicine or supplement on your own — treatment decisions belong to a doctor.",
     },
     "hi": {
         "no_values": "इस दस्तावेज़ में कोई पहचानी गई जाँच नहीं मिली।",
@@ -33,9 +37,12 @@ PHRASES = {
         "low": "{name} {value} {unit} है, जो सामान्य सीमा {low}–{high} {unit} से कम है।",
         "critical": "{name} {value} {unit} है, जो अपनी सामान्य सीमा {low}–{high} {unit} से बहुत दूर है — इस रिपोर्ट का सबसे ज़रूरी मान।",
         "more_flagged": "और {count} जाँचें सीमा से बाहर हैं; पूरी सूची ऊपर विवरण में है।",
+        "cause": "अधिकतर इसका संबंध इससे होता है: {cause}",
+        "helps": "सामान्य रूप से क्या मदद करता है: {helps}",
         "missing": "{count} सामान्य स्क्रीनिंग जाँचें यहाँ नहीं मापी गईं, जिनमें {names} शामिल हैं।",
         "unread": "{count} पंक्तियों में जाँच का नाम था पर उपयोगी संख्या नहीं, इसलिए उन्हें छोड़ दिया गया।",
         "advice": "यह रिपोर्ट की व्याख्या है, निदान नहीं। किसी भी चिह्नित मान की पुष्टि डॉक्टर से करें।",
+        "no_self_medication": "कोई भी दवा या सप्लीमेंट अपने आप शुरू, बंद या बदलें नहीं — इलाज का निर्णय डॉक्टर का होता है।",
     },
     "or": {
         "no_values": "ଏହି ଡକ୍ୟୁମେଣ୍ଟରେ କୌଣସି ଜଣାଶୁଣା ଲାବ ମୂଲ୍ୟ ମିଳିଲା ନାହିଁ।",
@@ -47,13 +54,16 @@ PHRASES = {
         "low": "{name} {value} {unit} ଅଛି, ଯାହା ସନ୍ଦର୍ଭ ସୀମା {low}–{high} {unit} ରୁ କମ।",
         "critical": "{name} {value} {unit} ଅଛି, ଯାହା ଏହାର ସନ୍ଦର୍ଭ ସୀମା {low}–{high} {unit} ରୁ ବହୁତ ଦୂର — ଏହି ରିପୋର୍ଟର ସବୁଠାରୁ ଜରୁରୀ ମୂଲ୍ୟ।",
         "more_flagged": "ଆଉ {count} ମାର୍କର ସୀମା ବାହାରେ ଅଛି; ସମ୍ପୂର୍ଣ୍ଣ ତାଲିକା ଉପରର ବିବରଣୀରେ ଅଛି।",
+        "cause": "ଅଧିକାଂଶ ସମୟରେ ଏହା ଏହା ସହ ଜଡ଼ିତ: {cause}",
+        "helps": "ସାଧାରଣତଃ କଣ ସାହାଯ୍ୟ କରେ: {helps}",
         "missing": "{count} ସାଧାରଣ ସ୍କ୍ରିନିଂ ମାର୍କର ଏଠାରେ ମାପାଯାଇନାହିଁ, ଯେଉଁଥିରେ {names} ଅଛି।",
         "unread": "{count} ଧାଡ଼ିରେ ମାର୍କରର ନାମ ଥିଲା କିନ୍ତୁ ବ୍ୟବହାରଯୋଗ୍ୟ ସଂଖ୍ୟା ନଥିଲା, ତେଣୁ ସେଗୁଡ଼ିକ ବାଦ ଦିଆଯାଇଛି।",
         "advice": "ଏହା ରିପୋର୍ଟର ବ୍ୟାଖ୍ୟା, ନିଦାନ ନୁହେଁ। ଚିହ୍ନଟ ହୋଇଥିବା ମୂଲ୍ୟ ଡାକ୍ତରଙ୍କ ସହ ନିଶ୍ଚିତ କରନ୍ତୁ।",
+        "no_self_medication": "କୌଣସି ଔଷଧ କିମ୍ବା ସପ୍ଲିମେଣ୍ଟ ନିଜେ ଆରମ୍ଭ, ବନ୍ଦ କିମ୍ବା ବଦଳାନ୍ତୁ ନାହିଁ — ଚିକିତ୍ସାର ନିଷ୍ପତ୍ତି ଡାକ୍ତରଙ୍କର।",
     },
 }
 
-# Cap on how many individual markers get their own bullet; the rest are counted.
+# Cap on how many individual markers get their own bullets; the rest are counted.
 MAX_MARKER_POINTS = 4
 
 
@@ -111,6 +121,13 @@ def summary_points(report, lang="en"):
                 high=_fmt(row.get("high")),
             )
         )
+        # What commonly causes it and what generally helps, both already in `lang`.
+        cause = (row.get("explanation") or "").strip()
+        helps = (row.get("tips") or "").strip()
+        if cause:
+            points.append(_phrase(lang, "cause", cause=cause))
+        if helps:
+            points.append(_phrase(lang, "helps", helps=helps))
     if len(ordered) > MAX_MARKER_POINTS:
         points.append(_phrase(lang, "more_flagged", count=len(ordered) - MAX_MARKER_POINTS))
 
@@ -127,5 +144,6 @@ def summary_points(report, lang="en"):
     if ambiguous:
         points.append(_phrase(lang, "unread", count=len(ambiguous)))
 
+    points.append(_phrase(lang, "no_self_medication"))
     points.append(_phrase(lang, "advice"))
     return [point.replace("  ", " ").strip() for point in points]
