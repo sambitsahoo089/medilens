@@ -1,0 +1,310 @@
+/* ===========================================================
+   Responsive layer — loaded last.
+   Desktop keeps the sidebar layout. Tablets get a narrower shell;
+   phones get a fixed top bar, a bottom tab bar and stacked tables.
+   =========================================================== */
+
+/* ---------- Bullet-point report summary ---------- */
+.report-points { background: linear-gradient(178deg, #ffffff, #f6fcfb); }
+.point-list { display: flex; flex-direction: column; gap: 11px; }
+.point-list li { display: flex; align-items: flex-start; gap: 11px; }
+.point-bullet {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--teal);
+  margin-top: 8px;
+  flex: none;
+}
+.point-list p { font-size: 13.5px; line-height: 1.65; color: var(--ink-soft); }
+
+/* Image preview inside the upload dropzone */
+.dropzone-preview {
+  max-height: 150px;
+  max-width: 100%;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px -12px rgba(12, 30, 46, 0.5);
+}
+
+/* Never let a grid column force the page wider than the screen */
+.report-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 295px), 1fr)); }
+.library-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+.insight-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.education-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+img, svg { max-width: 100%; }
+.table-wrap { -webkit-overflow-scrolling: touch; }
+
+/* ---------- Small laptops and landscape tablets ---------- */
+@media (max-width: 1180px) {
+  .app-shell { grid-template-columns: 216px minmax(0, 1fr); }
+  .topbar { padding: 16px 22px 12px; }
+  .content { padding: 0 22px 36px; }
+  .metric-row { gap: 24px; }
+  .grid-stats { grid-template-columns: 1.4fr 1fr 1fr 1fr; }
+}
+
+@media (max-width: 1024px) {
+  .app-shell { grid-template-columns: 196px minmax(0, 1fr); }
+  .sidebar { padding: 22px 12px; gap: 22px; }
+  .nav-item { font-size: 13px; padding: 10px 10px; }
+  .grid-stats { grid-template-columns: 1fr 1fr; }
+  .welcome { padding: 22px; }
+  .report-hero { padding: 18px; }
+}
+
+/* ---------- Phones and small tablets: app bar + bottom tabs ---------- */
+@media (max-width: 819px) {
+  :root { --radius: 14px; }
+
+  html, body { overflow-x: hidden; }
+
+  .app-shell {
+    display: block;
+    padding-top: 58px;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* The sidebar turns into the fixed app bar */
+  .sidebar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    width: 100%;
+    height: 58px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    gap: 10px;
+    overflow: visible;
+    z-index: 60;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .sidebar::before { display: none; }
+  .brand { padding: 0; gap: 9px; }
+  .brand small { display: none; }
+  .brand strong { font-size: 13px; letter-spacing: 0.14em; }
+  .brand-mark svg { width: 22px; height: 22px; }
+
+  /* Navigation becomes a bottom tab bar */
+  .nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 2px;
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(180deg, #0b2033, #081a29);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 -16px 34px -22px rgba(0, 0, 0, 0.9);
+    z-index: 60;
+  }
+  .nav-item {
+    flex-direction: column;
+    gap: 3px;
+    padding: 7px 2px;
+    min-width: 0;
+    font-size: 9.5px;
+    font-weight: 600;
+    border-radius: 10px;
+    text-align: center;
+  }
+  .nav-item span {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nav-item svg { width: 19px; height: 19px; }
+  .nav-item.active {
+    background: rgba(35, 198, 180, 0.22);
+    box-shadow: none;
+  }
+
+  /* Account + sign out stay in the app bar */
+  .sidebar-foot {
+    position: fixed;
+    top: 0;
+    right: 0;
+    height: 58px;
+    margin: 0;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    z-index: 61;
+  }
+  .sidebar-foot .user-chip {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    gap: 6px;
+  }
+  .user-meta, .disclaimer-mini { display: none; }
+  .avatar { width: 30px; height: 30px; font-size: 12px; }
+  .icon-btn { padding: 8px; }
+
+  .main { min-height: auto; }
+  .topbar {
+    position: static;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px 10px;
+    backdrop-filter: none;
+    background: transparent;
+    border-bottom: 0;
+  }
+  .topbar h1 { font-size: 19px; }
+  .eyebrow { font-size: 9.5px; letter-spacing: 0.14em; }
+  .topbar-actions { gap: 8px; width: 100%; }
+  .topbar-actions .btn { flex: 1 1 auto; }
+  .lang-select { padding: 6px 9px; }
+  .lang-select select { font-size: 13px; }
+
+  .content { padding: 0 14px 24px; gap: 14px; }
+
+  /* iOS zooms any focused field under 16px */
+  input, textarea, select { font-size: 16px; }
+  .lang-select select { font-size: 14px; }
+  .search, .wide-select, .picker-field select { font-size: 15px; }
+
+  .card { padding: 16px; }
+  .card-head { gap: 10px; margin-bottom: 12px; }
+  .grid-2 { gap: 14px; }
+
+  .welcome { padding: 18px; }
+  .welcome h2 { font-size: 21px; }
+  .lead { font-size: 13.5px; }
+
+  .tabs { display: flex; width: 100%; }
+  .tab { flex: 1; text-align: center; padding: 9px 8px; }
+
+  .dropzone { padding: 24px 14px; }
+  .dropzone-preview { max-height: 190px; }
+
+  .result-banner { flex-direction: column; align-items: stretch; gap: 12px; }
+  .result-banner .row-actions .btn { flex: 1; }
+
+  .report-hero { flex-direction: column; gap: 14px; padding: 16px; }
+  .report-hero h2 { font-size: 15px; line-height: 1.55; }
+  .report-hero-actions { width: 100%; display: flex; gap: 8px; }
+  .report-hero-actions .btn { flex: 1; }
+  .metric-row { gap: 15px; margin-top: 14px; }
+  .metric strong { font-size: 19px; }
+  .metric span { font-size: 9.5px; }
+
+  .chip { font-size: 10px; padding: 4px 9px; }
+  .search { max-width: none; }
+  .segmented { width: 100%; }
+  .seg { flex: 1; text-align: center; }
+
+  .library-page .chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .library-page .chips::-webkit-scrollbar { display: none; }
+  .chip-btn { white-space: nowrap; }
+
+  .list-card { max-height: 300px; }
+  .reading { padding: 9px 10px; font-size: 13px; }
+
+  .ask-page { gap: 14px; }
+  .ask-main { min-height: 0; }
+  .chat-log { max-height: 55vh; }
+  .bubble { max-width: 94%; }
+  .ask-form { gap: 8px; }
+  .ask-form input { min-width: 0; }
+
+  .empty-state { padding: 34px 16px; }
+  .empty-state h3 { font-size: 16px; }
+
+  /* Auth screen */
+  .auth-page { min-height: 100dvh; }
+  .auth-hero { padding: 28px 20px 24px; gap: 12px; }
+  .auth-hero h1 { font-size: 26px; margin-top: 4px; }
+  .auth-lead { font-size: 13.5px; }
+  .auth-points li { font-size: 13px; }
+  .auth-visual { display: none; }
+  .auth-card { padding: 26px 18px 34px; }
+  .auth-card-head h2 { font-size: 19px; }
+
+  .raw-text { font-size: 11.5px; padding: 14px; }
+}
+
+/* ---------- Phones: stacked report table ---------- */
+@media (max-width: 620px) {
+  .grid-stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-stats .score-card { grid-column: 1 / -1; }
+  .stat-card { padding: 14px; }
+  .stat-value { font-size: 24px; }
+  .score-ring { width: 96px; height: 96px; }
+
+  .report-cards, .library-grid { grid-template-columns: 1fr; }
+
+  /* Marker breakdown rows become cards: name + status, value + range */
+  .marker-table:not(.compare-table) thead { display: none; }
+  .marker-table:not(.compare-table),
+  .marker-table:not(.compare-table) tbody { display: block; width: 100%; }
+  .marker-table:not(.compare-table) tr:not(.detail-row) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name status"
+      "result reference";
+    gap: 3px 10px;
+    padding: 12px 4px;
+    border-bottom: 1px solid #eef4f8;
+  }
+  .marker-table:not(.compare-table) tr:not(.detail-row) td {
+    display: block;
+    padding: 0;
+    border: 0;
+    font-size: 13.5px;
+  }
+  .marker-table:not(.compare-table) td:nth-child(1) { grid-area: name; }
+  .marker-table:not(.compare-table) td:nth-child(2) { grid-area: result; color: var(--ink); }
+  .marker-table:not(.compare-table) td:nth-child(3) {
+    grid-area: reference;
+    justify-self: end;
+    align-self: center;
+    font-size: 11.5px;
+  }
+  .marker-table:not(.compare-table) td:nth-child(4) {
+    grid-area: status;
+    justify-self: end;
+    align-self: center;
+  }
+  .marker-table:not(.compare-table) .detail-row { display: block; }
+  .marker-table:not(.compare-table) .detail-row td {
+    display: block;
+    padding: 4px 4px 16px;
+    background: transparent;
+  }
+  .detail-about, .detail-tips { font-size: 12.5px; }
+
+  .report-points li { gap: 9px; }
+  .compare-picker { gap: 10px; }
+  .score-delta-card { flex-direction: column; align-items: flex-start; gap: 8px; }
+
+  .education-grid { gap: 14px; }
+  .education-item p { font-size: 12px; }
+
+  .sample-item { padding: 12px; }
+  .alert { font-size: 12.5px; }
+}
+
+/* ---------- Very narrow phones ---------- */
+@media (max-width: 400px) {
+  .nav-item span { display: none; }
+  .nav-item svg { width: 21px; height: 21px; }
+  .topbar h1 { font-size: 18px; }
+  .grid-stats { grid-template-columns: 1fr 1fr; }
+  .metric-row { gap: 12px; }
+  .btn { padding: 10px 13px; font-size: 13px; }
+  .card { padding: 14px; }
+}
