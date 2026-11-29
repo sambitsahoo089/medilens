@@ -164,30 +164,34 @@ export default function Analyze({ navigate, lang = "en" }) {
           </section>
 
           <section className="card samples-card">
-            <div className="card-head">
-              <h3>Try a sample report</h3>
-            </div>
-            <p className="muted small">
-              No report handy? Load one of these to see exactly how MediLens reads and explains results.
-            </p>
-            <div className="sample-list">
-              {samples.map((sample) => (
-                <article key={sample.id} className="sample-item">
-                  <div>
-                    <h4>{sample.title}</h4>
-                    <p className="muted tiny">{sample.preview.replace(/\s+/g, " ").slice(0, 110)}…</p>
-                  </div>
-                  <div className="sample-actions">
-                    <button className="btn btn-soft" onClick={() => loadSample(sample.id)} disabled={busy}>
-                      Analyze
-                    </button>
-                    <button className="link-btn" onClick={() => useSampleText(sample.id)}>
-                      Copy to paste
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
+            {samples.length > 0 && (
+              <>
+                <div className="card-head">
+                  <h3>Try a sample report</h3>
+                </div>
+                <p className="muted small">
+                  No report handy? Load one of these to see exactly how MediLens reads and explains results.
+                </p>
+                <div className="sample-list">
+                  {samples.map((sample) => (
+                    <article key={sample.id} className="sample-item">
+                      <div>
+                        <h4>{sample.title}</h4>
+                        <p className="muted tiny">{sample.preview.replace(/\s+/g, " ").slice(0, 110)}…</p>
+                      </div>
+                      <div className="sample-actions">
+                        <button className="btn btn-soft" onClick={() => loadSample(sample.id)} disabled={busy}>
+                          Analyze
+                        </button>
+                        <button className="link-btn" onClick={() => useSampleText(sample.id)}>
+                          Copy to paste
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
+            )}
 
             <div className="supported">
               <h4>Supported markers</h4>
