@@ -1,0 +1,15 @@
+# Render blueprint: deploys the Dockerfile as a free web service.
+# DATABASE_URL is added in the Render dashboard (free Postgres from Neon),
+# because the app writes its data to PostgreSQL when that variable is set.
+services:
+  - type: web
+    name: medilens
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        sync: false
