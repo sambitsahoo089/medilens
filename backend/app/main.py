@@ -38,7 +38,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
 db.init_db()
 
 
@@ -429,18 +428,10 @@ EDUCATION = [
 
 
 def seed_demo():
-    """Create the demo account with three sample reports the first time it starts."""
+    """Create the demo account on first start. It starts with no reports."""
     if db.get_user_by_email(DEMO_EMAIL):
         return
-    user_id = db.create_user("Demo Patient", DEMO_EMAIL, auth.hash_password(DEMO_PASSWORD))
-    for path in sorted(SAMPLES_DIR.glob("*.txt"))[:3]:
-        text = path.read_text()
-        results = extract_results(text)
-        if not results:
-            continue
-        patient = extract_patient(text)
-        analysis = analyse_results(text, results, patient, extract_ambiguities(text))
-        db.save_report(path.name, text, analysis, patient, extract_report_date(text), "sample", user_id)
+    db.create_user("Demo Patient", DEMO_EMAIL, auth.hash_password(DEMO_PASSWORD))
 
 
 seed_demo()
