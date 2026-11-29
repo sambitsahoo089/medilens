@@ -1,6 +1,9 @@
 """MediLens API: accounts, report analysis, Q&A, comparison and the React build."""
 
 import io
+import os
+import re
+import shutil
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
@@ -9,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, db, i18n, qa
+from . import auth, db, i18n, points, qa
 from .analyzer import CORE_PANEL, aggregate_trends
 from .analyzer import analyse as analyse_results
 from .catalogue import CATALOGUE, CATEGORY_ORDER, get_test
@@ -25,6 +28,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIST = BASE_DIR.parent / "frontend" / "dist"
 SAMPLES_DIR = BASE_DIR / "samples"
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 
 DEMO_EMAIL = "demo@medilens.app"
 DEMO_PASSWORD = "demo1234"
@@ -100,6 +104,95 @@ def _read_pdf(data: bytes) -> str:
     return "\n".join(pages)
 
 
+TESSERACT_CMD = os.environ.get("TESSERACT_CMD", "tesseract")
+
+
+def _ocr_ready() -> bool:
+    """True when both Pillow and the Tesseract binary are available."""
+    try:
+        import pytesseract  # noqa: F401
+    except ImportError:
+        return False
+    return shutil.which(TESSERACT_CMD) is not None
+
+
+# OCR often reads a zero as O/o or a one as I/l inside a number ("O.9", "l2.1").
+_OCR_ZERO = re.compile(r"(?<=\d)[Oo]|[Oo](?=\.\d)")
+_OCR_ONE = re.compile(r"(?<=\d)[Il]|[Il](?=\.\d)")
+
+
+def _fix_common_ocr_errors(text: str) -> str:
+    """Repair the handful of character swaps that change a lab value.
+
+    Only characters wedged into a number are touched, so words like "Oxygen"
+    and normal prose stay exactly as OCR read them.
+    """
+    text = _OCR_ZERO.sub("0", text)
+    return _OCR_ONE.sub("1", text)
+
+
+def _read_image(data: bytes) -> str:
+    """Read a photographed or scanned report with OCR (JPG, PNG, WEBP, TIFF).
+
+    Phone photos of lab reports are usually small and unevenly lit, so the image
+    is upscaled to at least 1400 px wide and flattened to greyscale before
+    Tesseract reads it. When Tesseract is missing the endpoint says so instead of
+    failing with a stack trace.
+    """
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:  # pragma: no cover
+        raise HTTPException(503, "Image support is not installed on this server.")
+
+    if not _ocr_ready():
+        raise HTTPException(
+            503,
+            "Reading images is not enabled on this server. "
+            "Please upload the PDF or text version of the report instead.",
+        )
+
+    try:
+        image = Image.open(io.BytesIO(data))
+        image.load()
+    except Exception:
+        raise HTTPException(
+            400,
+            "That image could not be opened. Try a JPG or PNG photo of the report.",
+        )
+
+    if image.mode not in ("L", "RGB"):
+        image = image.convert("RGB")
+
+    if image.width < 1400:
+        scale = 1400 / max(image.width, 1)
+        image = image.resize(
+            (int(image.width * scale), int(image.height * scale)),
+            Image.LANCZOS,
+        )
+
+    grey = ImageOps.grayscale(image)
+
+    try:
+        import pytesseract
+
+        pytesseract.pytesseract.tesseract_cmd = TESSERACT_CMD
+        text = pytesseract.image_to_string(grey, config="--oem 3 --psm 6")
+    except Exception:
+        raise HTTPException(
+            400,
+            "We could not read text from that image. Try a sharper, well-lit photo "
+            "or upload the PDF version.",
+        )
+
+    if len(text.strip()) < 10:
+        raise HTTPException(
+            400,
+            "No readable text was found in that image. Make sure the whole report is "
+            "in the frame, in focus and well lit.",
+        )
+    return _fix_common_ocr_errors(text)
+
+
 def _decode(data: bytes) -> str:
     for encoding in ("utf-8", "utf-16", "latin-1"):
         try:
@@ -122,6 +215,17 @@ def _with_extras(found):
     found["missing"] = missing
     found.setdefault("ambiguous", [])
     return found
+
+
+def _localise(report, lang):
+    """Everything a report payload carries in the chosen language.
+
+    The marker table, statuses and summary come from i18n; the bullet-point
+    list is built on top of that localised payload so names match.
+    """
+    payload = i18n.localise_report(report, lang)
+    payload["points"] = points.summary_points(payload, lang)
+    return payload
 
 
 def _process_text(text, filename, source, patient_override=None, user_id=None, lang="en"):
@@ -150,7 +254,10 @@ def _process_text(text, filename, source, patient_override=None, user_id=None, l
     report_date = extract_report_date(text)
     analysis = analyse_results(text, results, patient, extract_ambiguities(text))
     saved = db.save_report(filename, text, analysis, patient, report_date, source, user_id)
-    return i18n.localise_report({**saved, "missing": analysis["missing"], "ambiguous": analysis["ambiguous"]}, lang)
+    return _localise(
+        {**saved, "missing": analysis["missing"], "ambiguous": analysis["ambiguous"]},
+        lang,
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -200,6 +307,7 @@ def health():
         "service": "MediLens",
         "version": app.version,
         "database": "postgresql" if db.USE_POSTGRES else "sqlite",
+        "image_ocr": _ocr_ready(),
     }
 
 
@@ -225,14 +333,14 @@ async def analyze_upload(
     elif suffix in {".txt", ".csv", ".md"}:
         text = _decode(data)
         source = "text"
-    elif suffix in {".png", ".jpg", ".jpeg", ".webp", ".heic"}:
+    elif suffix in IMAGE_SUFFIXES:
+        text = _read_image(data)
+        source = "image"
+    else:
         raise HTTPException(
             400,
-            "Image reports need OCR, which is not enabled in this deployment. "
-            "Please upload the PDF or text version of the report.",
+            "Upload a PDF, an image (JPG, PNG, WEBP, TIFF), or a TXT/CSV file.",
         )
-    else:
-        raise HTTPException(400, "Upload a PDF, TXT or CSV file.")
 
     return _process_text(text, name, source, patient_name or None, user["id"], lang)
 
@@ -253,7 +361,7 @@ def report(report_id: int, lang: str = "en", user=Depends(auth.current_user)):
     found = db.get_report(report_id, user["id"])
     if not found:
         raise HTTPException(404, "Report not found.")
-    return i18n.localise_report(_with_extras(found), lang)
+    return _localise(_with_extras(found), lang)
 
 
 @app.delete("/api/reports/{report_id}")
