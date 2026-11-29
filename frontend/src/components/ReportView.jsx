@@ -122,6 +122,26 @@ export default function ReportView({ report, onDelete, onAsk, lang = "en" }) {
         </div>
       </section>
 
+      {report.points?.length > 0 && (
+        <section className="card report-points">
+          <div className="card-head">
+            <div>
+              <h3>{t(copy, "points_title")}</h3>
+              <p className="muted small">{t(copy, "points_caption")}</p>
+            </div>
+            <span className="badge-soft">{report.points.length}</span>
+          </div>
+          <ul className="point-list">
+            {report.points.map((point, index) => (
+              <li key={index}>
+                <span className="point-bullet" aria-hidden="true" />
+                <p>{point}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {(report.missing?.length > 0 || report.ambiguous?.length > 0) && (
         <section className="grid-2 coverage-grid">
           {report.missing?.length > 0 && (
