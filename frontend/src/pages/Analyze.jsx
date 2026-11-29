@@ -2,9 +2,13 @@ import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import ReportView from "../components/ReportView.jsx";
 
+const ACCEPT = ".pdf,.txt,.csv,.md,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff";
+const IMAGE_EXT = /\.(png|jpe?g|webp|bmp|tiff?)$/i;
+
 export default function Analyze({ navigate, lang = "en" }) {
   const [mode, setMode] = useState("file");
   const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState("");
   const [text, setText] = useState("");
   const [patientName, setPatientName] = useState("");
   const [dragging, setDragging] = useState(false);
@@ -18,17 +22,23 @@ export default function Analyze({ navigate, lang = "en" }) {
     api.samples().then(setSamples).catch(() => {});
   }, []);
 
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
   const pickFile = (chosen) => {
     setError("");
     setResult(null);
     setFile(chosen || null);
+    if (preview) URL.revokeObjectURL(preview);
+    setPreview(chosen && IMAGE_EXT.test(chosen.name) ? URL.createObjectURL(chosen) : "");
   };
 
   const runAnalysis = async () => {
     setError("");
     setResult(null);
     if (mode === "file" && !file) {
-      setError("Choose a PDF or text file first, or use the paste tab.");
+      setError("Choose a PDF, image or text file first, or use the paste tab.");
       return;
     }
     if (mode === "paste" && text.trim().length < 20) {
@@ -110,20 +120,31 @@ export default function Analyze({ navigate, lang = "en" }) {
                 <input
                   ref={inputRef}
                   type="file"
-                  accept=".pdf,.txt,.csv"
+                  accept={ACCEPT}
                   hidden
                   onChange={(event) => pickFile(event.target.files?.[0])}
                 />
-                <span className="dropzone-icon">⬆</span>
+                {preview ? (
+                  <img className="dropzone-preview" src={preview} alt="Selected report preview" />
+                ) : (
+                  <span className="dropzone-icon">⬆</span>
+                )}
                 {file ? (
                   <>
                     <strong>{file.name}</strong>
                     <p className="muted small">{(file.size / 1024).toFixed(0)} KB — ready to analyse</p>
+                    {IMAGE_EXT.test(file.name) && (
+                      <p className="muted tiny">
+                        Image report: the text is read with OCR, so a sharp, straight, well-lit photo
+                        gives the best result.
+                      </p>
+                    )}
                   </>
                 ) : (
                   <>
                     <strong>Drop your lab report here</strong>
-                    <p className="muted small">Text-based PDF, TXT or CSV · up to 10 MB</p>
+                    <p className="muted small">PDF, JPG/PNG photo, TXT or CSV · up to 10 MB</p>
+                    <p className="muted tiny">Tap to browse — phone photos of the report work too.</p>
                   </>
                 )}
               </div>
