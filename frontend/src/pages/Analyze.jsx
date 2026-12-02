@@ -142,8 +142,12 @@ export default function Analyze({ navigate, lang = "en" }) {
                   </>
                 ) : (
                   <>
-                    <strong>Drop your lab report here</strong>
+                    <strong>Drop your lab or CT/MRI report here</strong>
                     <p className="muted small">PDF, JPG/PNG photo, TXT or CSV · up to 10 MB</p>
+                    <p className="muted tiny">
+                      A scan report is explained from its typed Findings and Impression — the scan
+                      pictures themselves are not analysed.
+                    </p>
                     <p className="muted tiny">Tap to browse — phone photos of the report work too.</p>
                   </>
                 )}
@@ -219,6 +223,10 @@ export default function Analyze({ navigate, lang = "en" }) {
               <p className="muted small">
                 CBC, lipid profile, liver and kidney panels, electrolytes, thyroid, vitamins, iron
                 studies and inflammation/cardiac markers — 43 tests in total.
+              </p>
+              <p className="muted small">
+                CT and MRI reports are read too: MediLens explains the typed Findings and Impression
+                in plain language. It does not look at the scan images.
               </p>
               <button className="link-btn" onClick={() => navigate("/library")}>
                 See the full test library →
