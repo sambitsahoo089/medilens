@@ -1,6 +1,7 @@
 import React from "react";
 import { formatValue, statusLabel } from "../api.js";
 import { t } from "../strings.js";
+import ImagingReport from "./ImagingReport.jsx";
 
 export function StatusPill({ status, labels }) {
   return <span className={`pill pill-${status}`}>{statusLabel(status, labels)}</span>;
@@ -12,6 +13,11 @@ export default function ReportView({ report, onDelete, onAsk, lang = "en" }) {
   const copy = report?.lang || lang;
 
   if (!report) return null;
+
+  // A typed CT/MRI report has no marker table: it is explained section by section.
+  if (report.kind === "imaging" && report.imaging) {
+    return <ImagingReport report={report} copy={copy} onDelete={onDelete} />;
+  }
 
   return (
     <div className="report-view">

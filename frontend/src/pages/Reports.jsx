@@ -24,10 +24,11 @@ export default function Reports({ navigate }) {
         !query ||
         report.filename.toLowerCase().includes(query.toLowerCase()) ||
         (report.patient?.name || "").toLowerCase().includes(query.toLowerCase());
+      const isScan = report.source === "imaging";
       const matchesFilter =
         filter === "all" ||
         (filter === "flagged" && report.abnormal_count > 0) ||
-        (filter === "clean" && report.abnormal_count === 0);
+        (filter === "clean" && report.abnormal_count === 0 && !isScan);
       return matchesQuery && matchesFilter;
     });
   }, [reports, query, filter]);
@@ -76,10 +77,16 @@ export default function Reports({ navigate }) {
         </div>
       ) : (
         <div className="report-cards">
-          {visible.map((report) => (
+          {visible.map((report) => {
+            const isScan = report.source === "imaging";
+            return (
             <button key={report.id} className="card report-card" onClick={() => navigate(`/reports/${report.id}`)}>
               <div className="report-card-top">
-                <span className={`score-badge ${tone(report.health_score)}`}>{report.health_score ?? "–"}</span>
+                {isScan ? (
+                  <span className="score-badge neutral">CT/MRI</span>
+                ) : (
+                  <span className={`score-badge ${tone(report.health_score)}`}>{report.health_score ?? "–"}</span>
+                )}
                 <div>
                   <h3>{report.filename.replace(/\.(txt|pdf|csv)$/i, "")}</h3>
                   <p className="muted small">
@@ -89,17 +96,24 @@ export default function Reports({ navigate }) {
                 </div>
               </div>
               <div className="report-card-stats">
-                <span>{report.total_tests} markers</span>
-                <span className={report.abnormal_count ? "text-warn" : "muted"}>
-                  {report.abnormal_count} flagged
-                </span>
-                {report.critical_count > 0 && (
-                  <span className="text-alert">{report.critical_count} urgent</span>
+                {isScan ? (
+                  <span className="muted">Scan report — Findings and Impression explained</span>
+                ) : (
+                  <>
+                    <span>{report.total_tests} markers</span>
+                    <span className={report.abnormal_count ? "text-warn" : "muted"}>
+                      {report.abnormal_count} flagged
+                    </span>
+                    {report.critical_count > 0 && (
+                      <span className="text-alert">{report.critical_count} urgent</span>
+                    )}
+                  </>
                 )}
               </div>
               <p className="report-card-summary">{report.summary}</p>
             </button>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
