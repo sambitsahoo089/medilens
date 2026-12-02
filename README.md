@@ -38,6 +38,7 @@ result in plain language — with the option to read everything in Hindi or Odia
 | Extraction | Regex + a curated alias catalogue (43 tests) reads name, value, unit and the reported range, converts units, and keeps ambiguous lines out instead of guessing. |
 | Analysis | Sex-aware reference intervals, high/low/urgent classification, deviation from range, health score, category rollup, insights and pattern detection. |
 | Summary | Below the marker breakdown, a short bullet-point summary of the whole report — flagged values with their ranges, coverage gaps and the safety note — written in the language chosen in the top bar. |
+| CT / MRI reports | A typed radiology report (PDF, photo or pasted text) is recognised by itself. MediLens pulls out the clinical details, technique, **Findings** and **Impression**, and explains the words a report uses — hypodensity, infarct, effusion, degenerative changes, "correlate clinically" and about thirty more — in English, Hindi and Odia. The scan pictures are never read and no diagnosis is given. |
 | Coverage | Lists core screening markers that this report did not test, and lines it could not read. |
 | Explain | Plain-language explanation and "what usually helps" for every marker, with a full test library. |
 | Compare | Two reports side by side: per-marker change, better/worse direction, score delta. |
@@ -131,11 +132,15 @@ medilens/
 │   │   ├── catalogue.py      The 43-test library: aliases, units, reference intervals, copy
 │   │   ├── units.py          Unit conversion helpers between report units and catalogue units
 │   │   ├── points.py         Bullet-point report summary, in English / Hindi / Odia
+│   │   ├── radiology.py      CT/MRI report reading: Findings and Impression sections, the
+│   │   │                     not-a-diagnosis notice, and the three-language explanation output
+│   │   ├── radiology_terms_neuro.py  Glossary of brain, head and spine wording a report uses
+│   │   ├── radiology_terms_body.py   Glossary of chest, abdomen, pelvis and general wording
 │   │   ├── qa.py             "Ask your report": retrieval over the parsed result + catalogue
 │   │   ├── i18n.py           Hindi and Odia names, statuses, summaries and answers
 │   │   ├── notes_hi.py       Hindi "about / high / low / tips" copy for every marker
 │   │   └── notes_or.py       Odia "about / high / low / tips" copy for every marker
-│   └── samples/              Optional sample lab reports (absent in this repo, so the picker hides)
+│   └── samples/              Optional sample reports (one CT brain report ships here, so the picker shows)
 │
 └── frontend/
     ├── index.html            Vite entry HTML
@@ -152,13 +157,16 @@ medilens/
         ├── theme.css         Visual polish layer: gradients, shadows, motion, auth screen
         ├── responsive.css    Phone and tablet layout: app bar, bottom tabs, stacked tables
         ├── components/
-        │   ├── ReportView.jsx   Shared report renderer: score, insights, markers, bullet summary
+        │   ├── ReportView.jsx   Shared report renderer: score, insights, markers, bullet summary;
+        │   │                     hands CT/MRI reports to ImagingReport.jsx
+        │   ├── ImagingReport.jsx CT/MRI report renderer: Findings, Impression, explained words,
+        │   │                     questions for the doctor and the not-a-diagnosis notice
         │   └── ScoreRing.jsx    SVG health-score ring
         ├── assets/             3D hero and welcome illustrations
         └── pages/
             ├── Login.jsx        Sign in, register, demo workspace
             ├── Dashboard.jsx    Score summary, recent reports, category breakdown
-            ├── Analyze.jsx      Upload (PDF / image / text) or paste a report and run the analysis
+            ├── Analyze.jsx      Upload (PDF / image / text, lab or CT/MRI report) or paste it and analyse
             ├── Reports.jsx      Report history list
             ├── ReportDetail.jsx One report in full detail
             ├── Compare.jsx      Two reports side by side
@@ -176,6 +184,8 @@ Where to change what:
 - How text is turned into results (including OCR output) → `backend/app/extractor.py`.
 - Table schema or a database query → `backend/app/db.py`.
 - Hindi / Odia wording → `backend/app/i18n.py`, `backend/app/notes_hi.py`, `backend/app/notes_or.py`.
+- A word or phrase a CT/MRI report uses → `backend/app/radiology_terms_neuro.py` or
+  `backend/app/radiology_terms_body.py`.
 - Any screen → `frontend/src/pages/`, shared report UI → `frontend/src/components/`.
 - Phone and tablet layout → `frontend/src/responsive.css`.
 
@@ -209,6 +219,9 @@ All report endpoints need `Authorization: Bearer <token>`.
 - Image uploads are read with OCR, so a blurry, tilted or badly lit photo can misread a number.
   The extracted text is shown under *Source text* — check it against the paper report, and prefer
   the PDF when you have one.
+- CT and MRI support is text only. MediLens reads the radiologist's typed report; it does not look at
+  the scan images, cannot say what caused a symptom, and does not diagnose. Only the doctor who
+  ordered the scan can interpret it.
 - Reference intervals are typical adult values from the catalogue; your laboratory may print
   different ones, and the report's own range is shown when it can be read.
 - Hindi/Odia cover short factual strings (names, statuses, summaries, bullet points, answers).
