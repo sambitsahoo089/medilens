@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, db, i18n, points, qa
+from . import auth, db, i18n, points, qa, radiology
 from .analyzer import CORE_PANEL, aggregate_trends
 from .analyzer import analyse as analyse_results
 from .catalogue import CATALOGUE, CATEGORY_ORDER, get_test
@@ -221,17 +221,70 @@ def _localise(report, lang):
     """Everything a report payload carries in the chosen language.
 
     The marker table, statuses and summary come from i18n; the bullet-point
-    list is built on top of that localised payload so names match.
+    list is built on top of that localised payload so names match. A CT or MRI
+    report has no marker table — its typed Findings and Impression are explained
+    instead, in the same language.
     """
+    raw_text = report.get("raw_text") or ""
+    is_imaging = report.get("source") == "imaging" or (
+        not report.get("results") and radiology.looks_like_imaging_report(raw_text)
+    )
+    if is_imaging:
+        explained = radiology.explain(raw_text, lang)
+        return {
+            **report,
+            "lang": i18n.normalise(lang),
+            "kind": "imaging",
+            "imaging": explained,
+            "summary": explained["headline"],
+            "points": [],
+            "missing": [],
+            "ambiguous": [],
+            "insights": [],
+        }
+
     payload = i18n.localise_report(report, lang)
     payload["points"] = points.summary_points(payload, lang)
     return payload
+
+
+def _process_imaging(text, filename, source, patient_override=None, user_id=None, lang="en"):
+    """Store a typed CT/MRI report and explain its Findings and Impression.
+
+    No marker rows are written: a scan report has no numeric results. The text
+    is kept so the explanation can be rebuilt in any language later.
+    """
+    patient = extract_patient(text)
+    if patient_override:
+        patient["name"] = patient_override
+    analysis = {
+        "health_score": None,
+        "total_tests": 0,
+        "abnormal_count": 0,
+        "critical_count": 0,
+        "summary": radiology.headline(text, "en"),
+        "insights": [],
+        "results": [],
+    }
+    saved = db.save_report(
+        filename,
+        text,
+        analysis,
+        patient,
+        extract_report_date(text),
+        "imaging",
+        user_id,
+    )
+    return _localise(saved, lang)
 
 
 def _process_text(text, filename, source, patient_override=None, user_id=None, lang="en"):
     text = (text or "").strip()
     if len(text) < 10:
         raise HTTPException(400, "The report appears to be empty.")
+
+    if radiology.looks_like_imaging_report(text):
+        return _process_imaging(text, filename, source, patient_override, user_id, lang)
 
     if not looks_like_lab_report(text):
         raise HTTPException(
