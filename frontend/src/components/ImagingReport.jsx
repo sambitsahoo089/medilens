@@ -1,5 +1,31 @@
 import React from "react";
 import { t } from "../strings.js";
+import ScanViewer from "./ScanViewer.jsx";
+
+// Services that read a scan someone sends them. MediLens links to them but is
+// not connected to any of them, and quotes their site only as a starting point.
+const SECOND_OPINIONS = [
+  {
+    name: "5C SecondRead",
+    url: "https://secondread.5cnetwork.com/",
+    meta: "Board-certified radiologists · 24–48 hours · from ₹5,000",
+  },
+  {
+    name: "TeleradiologyHub",
+    url: "https://www.teleradiologyhub.com/second-opinion",
+    meta: "Choose your radiologist · results usually within 2–12 hours",
+  },
+  {
+    name: "Picture This (Mumbai)",
+    url: "https://www.picture-this.in/second-opinion-2",
+    meta: "Subspecialist review · 3–4 working days",
+  },
+  {
+    name: "Yashoda Hospitals",
+    url: "https://www.yashodahospitals.com/radiology-second-opinion",
+    meta: "Hospital radiology second opinion · upload online",
+  },
+];
 
 /**
  * A typed CT/MRI report, explained.
@@ -71,6 +97,8 @@ export default function ImagingReport({ report, copy, onDelete }) {
           )}
         </section>
       )}
+
+      {report.image && <ScanViewer src={report.image} labels={labels} />}
 
       <section className="card report-points">
         <div className="card-head">
@@ -162,6 +190,28 @@ export default function ImagingReport({ report, copy, onDelete }) {
             </li>
           ))}
         </ul>
+      </section>
+
+      <section className="card">
+        <div className="card-head">
+          <h3>{labels.opinion_title}</h3>
+        </div>
+        <p className="muted small">{labels.opinion_body}</p>
+        <ul className="point-list">
+          {SECOND_OPINIONS.map((service) => (
+            <li key={service.name}>
+              <span className="point-bullet" aria-hidden="true" />
+              <p>
+                <a className="link-btn" href={service.url} target="_blank" rel="noopener noreferrer">
+                  {service.name} →
+                </a>
+                <br />
+                <span className="muted small">{service.meta}</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+        <p className="muted tiny">{labels.opinion_note}</p>
       </section>
 
       {report.raw_text && (
