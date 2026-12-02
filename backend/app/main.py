@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, db, i18n, points, qa, radiology
+from . import auth, db, i18n, points, qa, radiology, radiology_viewer
 from .analyzer import CORE_PANEL, aggregate_trends
 from .analyzer import analyse as analyse_results
 from .catalogue import CATALOGUE, CATEGORY_ORDER, get_test
@@ -29,6 +29,9 @@ FRONTEND_DIST = BASE_DIR.parent / "frontend" / "dist"
 SAMPLES_DIR = BASE_DIR / "samples"
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
+# A browser-made preview of the scan itself, kept so it can be shown again.
+MAX_IMAGE_CHARS = 3_000_000
+IMAGE_DATA_RE = re.compile(r"^data:image/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=\s]+$")
 
 DEMO_EMAIL = "demo@medilens.app"
 DEMO_PASSWORD = "demo1234"
@@ -231,6 +234,9 @@ def _localise(report, lang):
     )
     if is_imaging:
         explained = radiology.explain(raw_text, lang)
+        # The picture viewer and second-opinion wording are merged in here, so
+        # radiology.py stays about reading the report text.
+        explained["labels"] = {**explained["labels"], **radiology_viewer.labels(lang)}
         return {
             **report,
             "lang": i18n.normalise(lang),
@@ -248,7 +254,17 @@ def _localise(report, lang):
     return payload
 
 
-def _process_imaging(text, filename, source, patient_override=None, user_id=None, lang="en"):
+def _clean_image(image):
+    """Keep a small JPEG/PNG/WebP preview the browser made, or drop it."""
+    image = (image or "").strip()
+    if not image or len(image) > MAX_IMAGE_CHARS:
+        return None
+    return image if IMAGE_DATA_RE.match(image) else None
+
+
+def _process_imaging(
+    text, filename, source, patient_override=None, user_id=None, lang="en", image=None
+):
     """Store a typed CT/MRI report and explain its Findings and Impression.
 
     No marker rows are written: a scan report has no numeric results. The text
@@ -274,17 +290,20 @@ def _process_imaging(text, filename, source, patient_override=None, user_id=None
         extract_report_date(text),
         "imaging",
         user_id,
+        image_data=_clean_image(image),
     )
     return _localise(saved, lang)
 
 
-def _process_text(text, filename, source, patient_override=None, user_id=None, lang="en"):
+def _process_text(
+    text, filename, source, patient_override=None, user_id=None, lang="en", image=None
+):
     text = (text or "").strip()
     if len(text) < 10:
         raise HTTPException(400, "The report appears to be empty.")
 
     if radiology.looks_like_imaging_report(text):
-        return _process_imaging(text, filename, source, patient_override, user_id, lang)
+        return _process_imaging(text, filename, source, patient_override, user_id, lang, image)
 
     if not looks_like_lab_report(text):
         raise HTTPException(
@@ -369,6 +388,7 @@ async def analyze_upload(
     file: UploadFile = File(...),
     patient_name: str | None = Form(None),
     lang: str = Form("en"),
+    image: str | None = Form(None),
     user=Depends(auth.current_user),
 ):
     data = await file.read()
@@ -395,7 +415,9 @@ async def analyze_upload(
             "Upload a PDF, an image (JPG, PNG, WEBP, TIFF), or a TXT/CSV file.",
         )
 
-    return _process_text(text, name, source, patient_name or None, user["id"], lang)
+    return _process_text(
+        text, name, source, patient_name or None, user["id"], lang, _clean_image(image)
+    )
 
 
 @app.post("/api/reports/text")
