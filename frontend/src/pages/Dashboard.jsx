@@ -109,11 +109,15 @@ export default function Dashboard({ navigate }) {
                       <span className="report-row-main">
                         <strong>{report.filename.replace(/\.(txt|pdf)$/i, "")}</strong>
                         <small>
-                          {formatDate(report.created_at)} · {report.total_tests} markers ·{" "}
-                          {report.abnormal_count} flagged
+                          {formatDate(report.created_at)}
+                          {report.source === "imaging"
+                            ? " · CT/MRI report · text explained"
+                            : ` · ${report.total_tests} markers · ${report.abnormal_count} flagged`}
                         </small>
                       </span>
-                      <span className="report-row-score">{report.health_score ?? "–"}</span>
+                      <span className="report-row-score">
+                        {report.source === "imaging" ? "CT/MRI" : report.health_score ?? "–"}
+                      </span>
                     </button>
                   </li>
                 ))}
