@@ -45,7 +45,8 @@ SQLITE_SCHEMA = [
         abnormal_count INTEGER NOT NULL DEFAULT 0,
         critical_count INTEGER NOT NULL DEFAULT 0,
         summary TEXT,
-        insights TEXT
+        insights TEXT,
+        image_data TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS results (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -98,7 +99,8 @@ PG_SCHEMA = [
         abnormal_count INTEGER NOT NULL DEFAULT 0,
         critical_count INTEGER NOT NULL DEFAULT 0,
         summary TEXT,
-        insights TEXT
+        insights TEXT,
+        image_data TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS results (
         id SERIAL PRIMARY KEY,
@@ -195,6 +197,11 @@ def init_db():
         columns = {row["name"] for row in fetch_all("PRAGMA table_info(reports)")}
         if "user_id" not in columns:
             execute("ALTER TABLE reports ADD COLUMN user_id INTEGER")
+        if "image_data" not in columns:
+            execute("ALTER TABLE reports ADD COLUMN image_data TEXT")
+    else:
+        # PostgreSQL databases created before the scan viewer existed need it too.
+        execute("ALTER TABLE reports ADD COLUMN IF NOT EXISTS image_data TEXT")
 
     for statement in INDEXES:
         execute(statement)
@@ -265,16 +272,26 @@ def _row_to_report(report_id, row):
         "critical_count": row["critical_count"],
         "summary": row["summary"],
         "insights": json.loads(row["insights"]) if row["insights"] else [],
+        "image": row["image_data"],
         "results": results,
     }
 
 
-def save_report(filename, raw_text, analysis, patient, report_date, source="upload", user_id=None):
+def save_report(
+    filename,
+    raw_text,
+    analysis,
+    patient,
+    report_date,
+    source="upload",
+    user_id=None,
+    image_data=None,
+):
     report_id = insert(
         """INSERT INTO reports (user_id, filename, patient_name, patient_age, patient_sex,
             report_date, created_at, raw_text, source, health_score, total_tests,
-            abnormal_count, critical_count, summary, insights)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            abnormal_count, critical_count, summary, insights, image_data)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             user_id,
             filename,
@@ -291,6 +308,7 @@ def save_report(filename, raw_text, analysis, patient, report_date, source="uplo
             analysis["critical_count"],
             analysis["summary"],
             json.dumps(analysis["insights"]),
+            image_data,
         ),
     )
     for row in analysis["results"]:
@@ -328,6 +346,7 @@ def list_reports(user_id=None, limit=100):
     for row in rows:
         item = dict(row)
         item.pop("raw_text", None)
+        item.pop("image_data", None)
         item["insights"] = json.loads(item["insights"]) if item["insights"] else []
         item["patient"] = {
             "name": item.pop("patient_name"),
