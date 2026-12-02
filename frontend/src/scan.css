@@ -1,0 +1,53 @@
+/* Scan viewer: the picture is shown, never read */
+.scan-viewer .card-head { flex-wrap: wrap; gap: 12px; }
+.scan-stage {
+  position: relative;
+  overflow: hidden;
+  height: min(58vh, 520px);
+  margin-top: 14px;
+  border-radius: 12px;
+  background: #0b1116;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.scan-stage:active { cursor: grabbing; }
+.scan-stage img {
+  max-width: 100%;
+  max-height: 100%;
+  pointer-events: none;
+  transform-origin: center center;
+}
+.scan-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 18px;
+  align-items: end;
+  margin-top: 14px;
+}
+.scan-controls label { display: grid; gap: 6px; font-size: 13px; color: var(--ink-soft); }
+.scan-controls input[type="range"] { width: 100%; accent-color: var(--teal); }
+.scan-full {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(6, 12, 18, 0.96);
+}
+.scan-full img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.scan-full-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+@media (max-width: 640px) {
+  .scan-stage { height: 46vh; }
+}

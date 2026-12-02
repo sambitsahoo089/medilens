@@ -71,11 +71,12 @@ export const api = {
     request(`/api/reports/${id}/ask`, json({ question, lang })),
   compare: (left, right) => request(`/api/compare?left=${left}&right=${right}`),
 
-  analyzeFile: (file, patientName, lang = "en") => {
+  analyzeFile: (file, patientName, lang = "en", image = "") => {
     const form = new FormData();
     form.append("file", file);
     if (patientName) form.append("patient_name", patientName);
     form.append("lang", lang);
+    if (image) form.append("image", image);
     return request("/api/reports/analyze", { method: "POST", body: form });
   },
   analyzeText: (text, patientName, lang = "en") =>
