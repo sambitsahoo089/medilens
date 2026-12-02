@@ -4,6 +4,41 @@ import ReportView from "../components/ReportView.jsx";
 
 const ACCEPT = ".pdf,.txt,.csv,.md,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff";
 const IMAGE_EXT = /\.(png|jpe?g|webp|bmp|tiff?)$/i;
+const PREVIEW_MAX = 1400;
+
+/**
+ * A small JPEG of the chosen scan, made in the browser, so the picture can be
+ * shown again when the report is opened later. It is displayed, never read.
+ */
+function previewDataUrl(file) {
+  return new Promise((resolve) => {
+    if (!file || !IMAGE_EXT.test(file.name)) {
+      resolve("");
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const scale = Math.min(1, PREVIEW_MAX / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      } catch (err) {
+        resolve("");
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve("");
+    };
+    image.src = url;
+  });
+}
 
 export default function Analyze({ navigate, lang = "en" }) {
   const [mode, setMode] = useState("file");
@@ -47,9 +82,10 @@ export default function Analyze({ navigate, lang = "en" }) {
     }
     setBusy(true);
     try {
+      const image = mode === "file" ? await previewDataUrl(file) : "";
       const report =
         mode === "file"
-          ? await api.analyzeFile(file, patientName.trim(), lang)
+          ? await api.analyzeFile(file, patientName.trim(), lang, image)
           : await api.analyzeText(text, patientName.trim(), lang);
       setResult(report);
       window.scrollTo({ top: 0, behavior: "smooth" });
